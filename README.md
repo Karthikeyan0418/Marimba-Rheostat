@@ -23,7 +23,17 @@ at a GitHub Pages project URL.
 
 - `index.html` — page markup and Canvas element.
 - `style.css` — responsive page and Canvas presentation.
-- `game.js` — Canvas initialization and static starter screen.
+- `game.js` — Canvas initialization and static starter screen; gameplay is not wired.
+- `js/core/` — shared browser-global namespace.
+- `js/config/` — game-state transitions and level configuration contract.
+- `js/entities/` — player component contract.
+- `js/systems/` — input, conveyor, rheostat, collision, and progression contracts.
+- `docs/architecture.md` — system responsibilities, data flow, and extension points.
 - `assets/images/` — image assets.
 - `assets/sounds/` — sound assets.
 - `assets/sprites/` — sprite assets.
+
+The scripts are classic deferred scripts rather than ES modules so the starter
+continues to run by opening `index.html` directly, as well as from GitHub Pages.
+They currently register architecture contracts only; they do not implement
+gameplay.

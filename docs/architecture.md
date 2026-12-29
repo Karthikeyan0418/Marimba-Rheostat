@@ -1,0 +1,125 @@
+# MARIMBA RHEOSTAT architecture
+
+This is the planned architecture for the game. The current implementation
+remains a static Canvas starter screen. The JavaScript files register contracts
+and configuration shapes only; movement, puzzle logic, collision resolution,
+and level progression are not implemented.
+
+## Runtime and module layout
+
+The project uses ordered classic scripts with `defer`. Each architecture file
+adds its contract to `window.MarimbaRheostat`. This keeps the project dependency-
+free and preserves launch by opening `index.html` directly, while remaining
+compatible with GitHub Pages.
+
+```text
+index.html
+  js/core/namespace.js
+  js/config/game-states.js
+  js/config/levels.js
+  js/entities/player.js
+  js/systems/input-system.js
+  js/systems/conveyor-system.js
+  js/systems/rheostat-system.js
+  js/systems/collision-system.js
+  js/systems/progression-system.js
+  game.js (existing Canvas starter)
+```
+
+Keep the browser bootstrap (`game.js`) focused on the canvas and future
+application startup. Systems communicate through per-frame intents and named
+events rather than directly drawing to the canvas. Rendering should consume
+world state and remain separate from simulation.
+
+## Game states
+
+`js/config/game-states.js` defines the state names and allowed transitions:
+
+```text
+boot -> title -> level-loading -> playing
+                                  |   |
+                                  |   +-> paused -> playing
+                                  |   +-> level-complete -> level-loading/title
+                                  |   +-> game-over -> level-loading/title
+                                  +-> error
+```
+
+The future state controller owns the active state and rejects transitions not
+listed in `stateTransitions`. State changes should enter/exit a state once;
+pause must suspend simulation time without discarding the current level.
+
+## Level configuration
+
+`js/config/levels.js` defines the level template and an initially empty registry.
+Each level should be data-only and contain:
+
+- `id`, `name`, and world dimensions
+- `playerSpawn` position
+- `solids` collision geometry
+- `conveyors` and `rheostatNodes`
+- an `exit` trigger
+- a completion rule and optional `nextLevelId`
+
+`levelOrder` is the canonical campaign order; `levels` maps IDs to definitions.
+No playable levels are registered yet.
+
+## Player interaction and input
+
+`js/entities/player.js` specifies the player entity's transform, collider,
+movement, and interaction components. `js/systems/input-system.js` maps keyboard
+input (arrows/A-D, E, Escape) to actions. Its future output is player intent,
+not direct position changes:
+
+1. Convert pressed keys to horizontal movement intent.
+2. Detect one-shot interact and pause commands.
+3. Pass movement intent to the simulation and interaction command to the
+   rheostat system.
+
+The player should interact with the nearest eligible node within configured
+range. Input code should not decide whether a node is solvable.
+
+## Conveyor and rheostat systems
+
+`js/systems/conveyor-system.js` defines belts by ID, bounds, direction, speed,
+and enabled state. The future system contributes surface velocity to entities
+overlapping active belts; it does not own player input or collision geometry.
+
+`js/systems/rheostat-system.js` defines nodes with bounds, a normalized value
+from 0 to 1, target, tolerance, and linked conveyor IDs. An interaction adjusts
+the node value; reaching the target within tolerance emits `node-solved`.
+Solved nodes update their linked belts. Adjustment step size and interaction
+policy remain tunable game-design settings, not implemented behavior.
+
+## Collision detection
+
+`js/systems/collision-system.js` defines axis-aligned bounding boxes (AABBs) and
+the player, solid, conveyor, rheostat-node, and exit categories. The planned
+system has two responsibilities:
+
+- Resolve solid overlap during movement so the player cannot pass through
+  level geometry.
+- Report trigger overlaps for conveyors, nodes, and exits without treating
+  those objects as walls.
+
+Collision resolution runs after proposed movement and conveyor carry. Trigger
+events are consumed by the relevant system; collisions do not directly change
+game states.
+
+## Progression and frame order
+
+`js/systems/progression-system.js` defines the `all-rheostat-nodes-solved`
+completion rule and progression events. It observes node/exit events, emits a
+level-completed event once the level's completion rule and exit condition are
+met, then requests the configured next level. The state controller handles
+the resulting transition.
+
+Planned simulation order:
+
+1. Read input into intent.
+2. Compute player movement and conveyor carry.
+3. Resolve solid collisions and collect trigger overlaps.
+4. Apply node interactions and conveyor link state changes.
+5. Evaluate level completion and progression.
+6. Render the current state.
+
+This order is a design contract only; no gameplay loop has been added.
