@@ -32,18 +32,32 @@
     })));
   }
 
-  function createRheostatNodes(targets) {
+  function createRheostatNodes(initialValues, targetValues) {
     return Object.freeze([
-      { id: "node-01", x: 360, value: targets[0], linkedConveyorIds: ["lower-feed"] },
-      { id: "node-02", x: 458, value: targets[1], linkedConveyorIds: ["marimba-run"] },
-      { id: "node-03", x: 556, value: targets[2], linkedConveyorIds: ["lift-belt", "upper-run"] }
-    ].map((node) => Object.freeze({
-      id: node.id,
+      {
+        id: "node-01",
+        x: 360,
+        pitchRange: Object.freeze([220, 440]),
+        linkedConveyorIds: Object.freeze(["lower-feed"])
+      },
+      {
+        id: "node-02",
+        x: 458,
+        pitchRange: Object.freeze([293, 587]),
+        linkedConveyorIds: Object.freeze(["marimba-run"])
+      },
+      {
+        id: "node-03",
+        x: 556,
+        pitchRange: Object.freeze([349, 698]),
+        linkedConveyorIds: Object.freeze(["lift-belt", "upper-run"])
+      }
+    ].map((node, index) => Object.freeze({
+      ...node,
       bounds: freezeBounds(node.x, 342, 44, 48),
-      initialValue: node.value,
-      targetValue: 0.5,
-      tolerance: 0.04,
-      linkedConveyorIds: Object.freeze(node.linkedConveyorIds)
+      initialValue: initialValues[index],
+      targetValue: targetValues[index],
+      tolerance: 0.04
     })));
   }
 
@@ -82,7 +96,7 @@
         delay: 0.8
       }),
       cargo: createCargo(options.cargo),
-      rheostatNodes: createRheostatNodes(options.targets),
+      rheostatNodes: createRheostatNodes(options.initialValues, options.targetValues),
       exit: Object.freeze({
         id: "foundry-exit",
         bounds: freezeBounds(856, 250, 54, 90)
@@ -101,7 +115,8 @@
       nextLevelId: "cymbal-switchyard-02",
       flow: "forward",
       speeds: [54, 66, 52, 44, 60],
-      targets: [0.25, 0.5, 0.35],
+      initialValues: [0.25, 0.5, 0.35],
+      targetValues: [0.72, 0.28, 0.68],
       obstacles: [
         { id: "bass-drum-stack", type: "drum-stack", bounds: [155, 354, 57, 60] },
         { id: "resonance-crate", type: "crate", bounds: [729, 367, 49, 47] },
@@ -120,7 +135,8 @@
       nextLevelId: "bassline-causeway-03",
       flow: "reverse",
       speeds: [72, 48, 63, 38, 68],
-      targets: [0.6, 0.3, 0.85],
+      initialValues: [0.6, 0.3, 0.85],
+      targetValues: [0.3, 0.78, 0.42],
       obstacles: [
         { id: "switchyard-drums", type: "drum-stack", bounds: [185, 354, 57, 60] },
         { id: "switchyard-crate", type: "crate", bounds: [750, 367, 49, 47] },
@@ -138,7 +154,8 @@
       nextLevelId: "polyrhythm-lift-04",
       flow: "forward",
       speeds: [42, 78, 58, 70, 46],
-      targets: [0.35, 0.75, 0.2],
+      initialValues: [0.35, 0.75, 0.2],
+      targetValues: [0.62, 0.25, 0.82],
       obstacles: [
         { id: "causeway-drum", type: "drum-stack", bounds: [165, 354, 57, 60] },
         { id: "causeway-crate", type: "crate", bounds: [741, 367, 49, 47] },
@@ -156,7 +173,8 @@
       nextLevelId: "grand-finale-05",
       flow: "reverse",
       speeds: [64, 56, 76, 48, 82],
-      targets: [0.8, 0.4, 0.65],
+      initialValues: [0.8, 0.4, 0.65],
+      targetValues: [0.18, 0.66, 0.38],
       obstacles: [
         { id: "lift-drum", type: "drum-stack", bounds: [145, 354, 57, 60] },
         { id: "lift-crate", type: "crate", bounds: [718, 367, 49, 47] },
@@ -174,7 +192,8 @@
       nextLevelId: null,
       flow: "forward",
       speeds: [84, 92, 70, 76, 88],
-      targets: [0.15, 0.9, 0.55],
+      initialValues: [0.15, 0.9, 0.55],
+      targetValues: [0.86, 0.32, 0.58],
       obstacles: [
         { id: "finale-drum", type: "drum-stack", bounds: [175, 354, 57, 60] },
         { id: "finale-crate", type: "crate", bounds: [739, 367, 49, 47] },

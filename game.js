@@ -26,8 +26,13 @@ const nodeColors = ["#ff817b", "#ffd16a", "#68f1de"];
 let activeLevelId = game.config.levelOrder[0];
 let speedMultiplier = Number(conveyorSpeedInput.value);
 let activeConveyorSystem = game.systems.createConveyorSystem(game.config.levels[activeLevelId]);
+let activeRheostatSystem = game.systems.createRheostatSystem(
+  game.config.levels[activeLevelId],
+  activeConveyorSystem
+);
 let hoveredNodeId = null;
 let selectedNodeId = null;
+let pointerDrag = null;
 let lastSimulationTime = null;
 activeConveyorSystem.setSpeedMultiplier(speedMultiplier);
 
@@ -429,9 +434,9 @@ function drawChevron(ctx, x, y, direction) {
   ctx.stroke();
 }
 
-function drawConveyor(ctx, belt, time, multiplier) {
+function drawConveyor(ctx, belt, time, effectiveSpeed) {
   const bounds = belt.bounds;
-  const active = belt.enabled;
+  const active = belt.enabled && effectiveSpeed > 0;
   const track = ctx.createLinearGradient(bounds.x, bounds.y, bounds.x, bounds.y + bounds.height);
   track.addColorStop(0, active ? "#626b8d" : "#444a60");
   track.addColorStop(0.45, "#252d49");
@@ -454,7 +459,7 @@ function drawConveyor(ctx, belt, time, multiplier) {
   ctx.lineWidth = 2.5;
 
   const spacing = 31;
-  const offset = active ? (time * belt.speed * multiplier) % spacing : 0;
+  const offset = active ? (time * effectiveSpeed) % spacing : 0;
   if (bounds.width >= bounds.height) {
     for (let x = bounds.x - spacing + offset; x < bounds.x + bounds.width + spacing; x += spacing) {
       drawChevron(ctx, x + spacing / 2, bounds.y + bounds.height / 2, belt.direction);
@@ -642,17 +647,18 @@ function drawCargo(ctx, items) {
   });
 }
 
-function drawLevelObjects(ctx, level, time, cargo) {
+function drawLevelObjects(ctx, level, time, cargo, beltReadouts) {
   drawSolids(ctx, level);
   drawMarimba(ctx, time);
   drawRheostatWiring(ctx, level);
 
-  level.rheostatNodes.forEach((node, index) => {
+  activeRheostatSystem.getNodes().forEach((node, index) => {
     const highlighted = node.id === hoveredNodeId || node.id === selectedNodeId;
     drawRheostatNode(ctx, node, index, time, highlighted);
   });
 
-  level.conveyors.forEach((belt) => drawConveyor(ctx, belt, time, speedMultiplier));
+  const beltSpeeds = new Map(beltReadouts.map((belt) => [belt.id, belt.effectiveSpeed]));
+  level.conveyors.forEach((belt) => drawConveyor(ctx, belt, time, beltSpeeds.get(belt.id)));
   drawCargo(ctx, cargo);
   drawSpawnMarker(ctx, level.playerSpawn, time, hoveredNodeId === "player-start");
   drawDestination(ctx, level.exit, time, hoveredNodeId === level.exit.id);
@@ -664,13 +670,20 @@ function drawRheostatNode(ctx, node, index, time, isHighlighted) {
   const color = nodeColors[index % nodeColors.length];
   const pulse = 0.78 + (Math.sin(time * 2.4 + index * 1.7) + 1) * 0.11;
   const emphasis = isHighlighted ? 1.6 : 1;
-  drawGlow(ctx, x, y, isHighlighted ? 65 : 47, "rgba(255, 255, 255, ALPHA)", (isHighlighted ? 0.18 : 0.09) * pulse);
+  drawGlow(
+    ctx,
+    x,
+    y,
+    isHighlighted ? 65 : 47,
+    node.solved ? "rgba(126, 255, 198, ALPHA)" : "rgba(255, 255, 255, ALPHA)",
+    (isHighlighted ? 0.18 : 0.09) * pulse
+  );
 
   ctx.save();
   ctx.translate(x, y);
-  ctx.strokeStyle = color;
+  ctx.strokeStyle = node.solved ? "#7effc6" : color;
   ctx.lineWidth = isHighlighted ? 3 : 2;
-  ctx.shadowColor = color;
+  ctx.shadowColor = node.solved ? "#7effc6" : color;
   ctx.shadowBlur = 11 * pulse * emphasis;
   ctx.beginPath();
   ctx.arc(0, 0, 26, 0, Math.PI * 2);
@@ -678,16 +691,26 @@ function drawRheostatNode(ctx, node, index, time, isHighlighted) {
   ctx.shadowBlur = 0;
 
   for (let tick = 0; tick < 12; tick += 1) {
-    const angle = (tick / 12) * Math.PI * 2 + time * 0.12 * (index % 2 === 0 ? 1 : -1);
+    const angle = (tick / 12) * Math.PI * 2 - Math.PI / 2;
     const inner = tick % 3 === 0 ? 29 : 31;
     const outer = tick % 3 === 0 ? 36 : 34;
-    ctx.strokeStyle = tick % 3 === 0 ? color : "rgba(220, 228, 255, 0.55)";
+    ctx.strokeStyle = (tick + 1) / 12 <= node.value
+      ? color
+      : "rgba(220, 228, 255, 0.4)";
     ctx.lineWidth = tick % 3 === 0 ? 2 : 1;
     ctx.beginPath();
     ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
     ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
     ctx.stroke();
   }
+
+  const targetAngle = -Math.PI / 2 + node.targetValue * Math.PI * 2;
+  ctx.beginPath();
+  ctx.moveTo(Math.cos(targetAngle) * 28, Math.sin(targetAngle) * 28);
+  ctx.lineTo(Math.cos(targetAngle) * 38, Math.sin(targetAngle) * 38);
+  ctx.strokeStyle = "#fff4ca";
+  ctx.lineWidth = 2;
+  ctx.stroke();
 
   ctx.beginPath();
   ctx.arc(0, 0, 18, 0, Math.PI * 2);
@@ -697,7 +720,7 @@ function drawRheostatNode(ctx, node, index, time, isHighlighted) {
   ctx.lineWidth = 1;
   ctx.stroke();
 
-  const dialAngle = -Math.PI / 2 + Math.sin(time * 0.7 + index) * 0.72;
+  const dialAngle = -Math.PI / 2 + node.value * Math.PI * 2;
   ctx.rotate(dialAngle);
   roundedRect(ctx, -2, -15, 4, 17, 2);
   ctx.fillStyle = color;
@@ -708,8 +731,12 @@ function drawRheostatNode(ctx, node, index, time, isHighlighted) {
 
   ctx.textAlign = "center";
   ctx.font = "700 8px 'Trebuchet MS', sans-serif";
-  ctx.fillStyle = "rgba(232, 239, 255, 0.83)";
-  ctx.fillText(node.id.replace("node-", "NODE ").toUpperCase(), x, y + 51);
+  ctx.fillStyle = node.solved ? "#95ffd2" : "rgba(232, 239, 255, 0.83)";
+  ctx.fillText(
+    `${node.id.replace("node-", "NODE ").toUpperCase()} · ${Math.round(node.value * 100)}%`,
+    x,
+    y + 51
+  );
 }
 
 function drawDecor(ctx, time) {
@@ -719,7 +746,7 @@ function drawDecor(ctx, time) {
   ctx.fillText("THE GRAND AMPHITHEATER", 34, 38);
   ctx.textAlign = "right";
   ctx.fillStyle = "rgba(114, 244, 226, 0.8)";
-  ctx.fillText(`LANE FLOW  ${speedMultiplier.toFixed(2)}×`, 926, 38);
+  ctx.fillText(`MASTER DRIVE  ${speedMultiplier.toFixed(2)}×`, 926, 38);
 
   ctx.textAlign = "center";
   ctx.font = "700 8px 'Trebuchet MS', sans-serif";
@@ -760,24 +787,23 @@ function drawScene(ctx, time) {
    : Math.min(time - lastSimulationTime, 0.05);
  lastSimulationTime = time;
  const cargo = activeConveyorSystem.update(deltaTime);
+ const beltReadouts = activeConveyorSystem.getBeltReadouts();
 
  ctx.clearRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
  drawBackground(ctx, time);
  drawSpotlights(ctx, time);
- drawLevelObjects(ctx, level, time, cargo);
+ drawLevelObjects(ctx, level, time, cargo, beltReadouts);
  drawDecor(ctx, time);
 }
 
 function findCanvasTarget(point, level) {
  for (let index = 0; index < level.rheostatNodes.length; index += 1) {
    const node = level.rheostatNodes[index];
-   const bounds = node.bounds;
-   if (
-     point.x >= bounds.x
-     && point.x <= bounds.x + bounds.width
-     && point.y >= bounds.y
-     && point.y <= bounds.y + bounds.height
-   ) {
+   const centerX = node.bounds.x + node.bounds.width / 2;
+   const centerY = node.bounds.y + node.bounds.height / 2;
+   const distanceX = point.x - centerX;
+   const distanceY = point.y - centerY;
+   if (distanceX * distanceX + distanceY * distanceY <= 42 * 42) {
      return { id: node.id, kind: "node", index };
    }
  }
@@ -811,10 +837,10 @@ function pointerPosition(event) {
 
 function describeTarget(target) {
  if (!target) {
-   return "Foundry preview. Click a rheostat node to inspect it; gameplay is not active.";
+   return "Select a rheostat node to tune its pitch and conveyor resistance.";
  }
  if (target.kind === "node") {
-   return `Rheostat node 0${target.index + 1}. Click to inspect; puzzle controls are not active.`;
+   return describeRheostatNode(activeRheostatSystem.getNode(target.id));
  }
  if (target.kind === "exit") {
    return "Destination marker. Level completion is not active in this preview.";
@@ -822,8 +848,62 @@ function describeTarget(target) {
  return "Player starting point. Character movement is not active in this preview.";
 }
 
+function describeRheostatNode(node) {
+ if (!node) {
+   return "Select a rheostat node to tune its pitch and conveyor resistance.";
+ }
+ const label = node.id.replace("node-", "Node ");
+ const lanes = node.linkedBelts
+   .map((belt) => `${belt.id.replace(/-/g, " ")} ${belt.effectiveSpeed.toFixed(1)} px/s`)
+   .join(", ");
+ return `${label}: ${Math.round(node.resistance * 100)}% resistance, ${node.pitchHz} Hz. `
+   + `${node.solved ? "In tune" : `Tune to ${Math.round(node.targetValue * 100)}%`}. `
+   + `Linked belt speed: ${lanes}.`;
+}
+
+function selectRheostatNode(nodeId) {
+ const node = activeRheostatSystem.getNode(nodeId);
+ if (!node) {
+   throw new Error(`Cannot select unknown rheostat node "${nodeId}".`);
+ }
+ selectedNodeId = nodeId;
+ status.textContent = describeRheostatNode(node);
+ renderer.renderNow();
+ window.dispatchEvent(new CustomEvent("marimba:rheostat-selected", {
+   detail: { nodeId }
+ }));
+}
+
+function setRheostatValue(nodeId, value) {
+ selectedNodeId = nodeId;
+ activeRheostatSystem.setValue(nodeId, value);
+ status.textContent = describeRheostatNode(activeRheostatSystem.getNode(nodeId));
+ renderer.renderNow();
+}
+
 function updatePointerTarget(event) {
- const target = findCanvasTarget(pointerPosition(event), getActiveLevel());
+ const point = pointerPosition(event);
+ if (pointerDrag && pointerDrag.pointerId === event.pointerId) {
+   const distanceX = point.x - pointerDrag.startX;
+   const distanceY = point.y - pointerDrag.startY;
+   if (!pointerDrag.moved && distanceX * distanceX + distanceY * distanceY > 4) {
+     pointerDrag.moved = true;
+   }
+   if (pointerDrag.moved) {
+     const node = activeRheostatSystem.getNode(pointerDrag.nodeId);
+     const centerX = node.bounds.x + node.bounds.width / 2;
+     const centerY = node.bounds.y + node.bounds.height / 2;
+     const fullTurn = Math.PI * 2;
+     const rawAngle = Math.atan2(point.y - centerY, point.x - centerX) + Math.PI / 2;
+     const normalizedValue = ((rawAngle % fullTurn) + fullTurn) % fullTurn / fullTurn;
+     const dialValue = Math.round(normalizedValue * 100) / 100;
+     setRheostatValue(node.id, dialValue);
+   }
+   canvas.style.cursor = "grabbing";
+   return;
+ }
+
+ const target = findCanvasTarget(point, getActiveLevel());
  const targetId = target && target.id;
  if (targetId !== hoveredNodeId) {
    hoveredNodeId = targetId;
@@ -835,20 +915,91 @@ function updatePointerTarget(event) {
 
 canvas.addEventListener("pointermove", updatePointerTarget);
 canvas.addEventListener("pointerleave", () => {
+ if (pointerDrag) {
+   return;
+ }
  hoveredNodeId = null;
  canvas.style.cursor = "default";
  renderer.renderNow();
  if (!selectedNodeId) {
-   status.textContent = "Foundry preview. Click a rheostat node to inspect it; gameplay is not active.";
+   status.textContent = "Select a rheostat node to tune its pitch and conveyor resistance.";
  }
 });
-canvas.addEventListener("click", (event) => {
- const target = findCanvasTarget(pointerPosition(event), getActiveLevel());
- selectedNodeId = target && target.kind === "node" ? target.id : null;
- status.textContent = target && target.kind === "node"
-   ? `Rheostat node 0${target.index + 1} selected. Puzzle controls are not active.`
-   : describeTarget(target);
+canvas.addEventListener("pointerdown", (event) => {
+ if (event.button !== 0) {
+   return;
+ }
+ const point = pointerPosition(event);
+ const target = findCanvasTarget(point, getActiveLevel());
+ if (target && target.kind === "node") {
+   canvas.focus();
+   selectRheostatNode(target.id);
+   pointerDrag = {
+     pointerId: event.pointerId,
+     nodeId: target.id,
+     startX: point.x,
+     startY: point.y,
+     moved: false
+   };
+   if (canvas.setPointerCapture) {
+     canvas.setPointerCapture(event.pointerId);
+   }
+   canvas.style.cursor = "grabbing";
+   return;
+ }
+
+ selectedNodeId = null;
+ status.textContent = describeTarget(target);
  renderer.renderNow();
+});
+canvas.addEventListener("pointerup", (event) => {
+ if (!pointerDrag || pointerDrag.pointerId !== event.pointerId) {
+   return;
+ }
+ const drag = pointerDrag;
+ pointerDrag = null;
+ if (!drag.moved) {
+   activeRheostatSystem.adjustBy(drag.nodeId, 0.05);
+   status.textContent = describeRheostatNode(activeRheostatSystem.getNode(drag.nodeId));
+   renderer.renderNow();
+ }
+ if (canvas.hasPointerCapture && canvas.hasPointerCapture(event.pointerId)) {
+   canvas.releasePointerCapture(event.pointerId);
+ }
+ canvas.style.cursor = "pointer";
+});
+canvas.addEventListener("pointercancel", () => {
+ pointerDrag = null;
+ canvas.style.cursor = "default";
+});
+canvas.addEventListener("keydown", (event) => {
+ const nodeNumber = Number(event.key);
+ if (nodeNumber >= 1 && nodeNumber <= activeRheostatSystem.getNodes().length) {
+   event.preventDefault();
+   selectRheostatNode(`node-${String(nodeNumber).padStart(2, "0")}`);
+   return;
+ }
+
+ const adjustments = {
+   ArrowLeft: -0.05,
+   ArrowDown: -0.05,
+   ArrowRight: 0.05,
+   ArrowUp: 0.05
+ };
+ if (Object.prototype.hasOwnProperty.call(adjustments, event.key)) {
+   event.preventDefault();
+   if (!selectedNodeId) {
+     selectRheostatNode(activeRheostatSystem.getNodes()[0].id);
+   }
+   const node = activeRheostatSystem.getNode(selectedNodeId);
+   setRheostatValue(node.id, node.value + adjustments[event.key]);
+ } else if (event.key === "Home" || event.key === "End") {
+   event.preventDefault();
+   if (!selectedNodeId) {
+     selectRheostatNode(activeRheostatSystem.getNodes()[0].id);
+   }
+   setRheostatValue(selectedNodeId, event.key === "Home" ? 0 : 1);
+ }
 });
 
 game.setActiveLevel = function (levelId) {
@@ -858,10 +1009,16 @@ game.setActiveLevel = function (levelId) {
  activeLevelId = levelId;
  activeConveyorSystem = game.systems.createConveyorSystem(game.config.levels[levelId]);
  activeConveyorSystem.setSpeedMultiplier(speedMultiplier);
+ activeRheostatSystem = game.systems.createRheostatSystem(
+   game.config.levels[levelId],
+   activeConveyorSystem
+ );
  lastSimulationTime = null;
  hoveredNodeId = null;
  selectedNodeId = null;
- status.textContent = `${game.config.levels[levelId].name} environment preview. Gameplay is not active.`;
+ pointerDrag = null;
+ status.textContent = `${game.config.levels[levelId].name}: adjust rheostats to change pitch and conveyor speed.`;
+ bindRheostatSystem();
  renderer.renderNow();
 };
 
@@ -873,10 +1030,31 @@ const renderer = game.rendering.createCanvasRenderer(
  drawScene
 );
 
+let unsubscribeRheostatEvents = null;
+
+function bindRheostatSystem() {
+ if (unsubscribeRheostatEvents) {
+  unsubscribeRheostatEvents();
+ }
+ game.rheostatSystem = activeRheostatSystem;
+ unsubscribeRheostatEvents = activeRheostatSystem.subscribe((event) => {
+  renderer.renderNow();
+  window.dispatchEvent(new CustomEvent("marimba:rheostat-change", { detail: event }));
+ });
+ window.dispatchEvent(new CustomEvent("marimba:level-change", {
+  detail: { levelId: activeLevelId }
+ }));
+}
+
+game.selectRheostatNode = selectRheostatNode;
+game.getSelectedRheostatNodeId = () => selectedNodeId;
+bindRheostatSystem();
+
 function setConveyorSpeed(multiplier) {
  activeConveyorSystem.setSpeedMultiplier(multiplier);
  speedMultiplier = multiplier;
  renderer.renderNow();
+ window.dispatchEvent(new CustomEvent("marimba:rheostat-refresh"));
 }
 
 game.conveyorTransport = Object.freeze({
@@ -898,5 +1076,5 @@ window.addEventListener("marimba:conveyor-speed", (event) => {
  game.conveyorTransport.setSpeedMultiplier(multiplier);
 });
 
-status.textContent = "Foundry environment preview. Click a rheostat node to inspect it; gameplay is not active.";
+status.textContent = "Tune a rheostat node: click to increase resistance, drag to set it, or use the keyboard.";
 renderer.start();

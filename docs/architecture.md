@@ -1,9 +1,10 @@
 # MARIMBA RHEOSTAT architecture
 
-This is the planned architecture for the game. The current implementation
-renders five data-driven Canvas environments and simulates moving conveyor
-cargo. Player controls, puzzle logic, collision resolution, and level
-progression are not implemented.
+This document describes the game architecture and the current prototype.
+The runtime renders five data-driven Canvas environments and simulates moving
+conveyor cargo. Rheostat controls tune mallet pitch and conveyor resistance.
+Player movement, collision resolution, and level progression are not
+implemented.
 
 ## Runtime and module layout
 
@@ -27,6 +28,7 @@ index.html
   js/systems/collision-system.js
   js/systems/progression-system.js
   game.js (Canvas scene renderer)
+  js/ui/rheostat-controls.js
 ```
 
 The reusable Canvas renderer owns the frame lifecycle and visual-motion
@@ -83,14 +85,17 @@ levels. Each level contains:
 `levelOrder` is the canonical campaign order; `levels` maps IDs to definitions.
 Each level includes a player start, destination, platform and percussion
 obstacles, a linked multi-segment conveyor route, cargo objects, and rheostat
-nodes.
+nodes. Each rheostat has a starting value, target, tolerance, pitch range, and
+the conveyor IDs it controls.
 
 ## Player interaction and input
 
 `js/entities/player.js` specifies the player entity's transform, collider,
 movement, and interaction components. `js/systems/input-system.js` maps keyboard
 input (arrows/A-D, E, Escape) to actions. Its future output is player intent,
-not direct position changes:
+not direct position changes. The current Canvas controls separately support
+node selection (`1`–`3`), resistance adjustment (arrow keys), and min/max
+resistance (`Home`/`End`); the accessible node sliders also work with keyboard:
 
 1. Convert pressed keys to horizontal movement intent.
 2. Detect one-shot interact and pause commands.
@@ -105,16 +110,24 @@ range. Input code should not decide whether a node is solvable.
 `js/systems/conveyor-system.js` creates the same simulation for any level. It
 advances cargo along linked belt segments using each belt's direction and base
 speed, carries leftover distance across connected segments, and recycles cargo
-at the end of the route. A shared 0–2x speed multiplier controls all lanes;
-zero pauses cargo. The UI speed slider updates this multiplier, while arrow
-animation and the readout visualize direction and speed. The system is
-independent of player input and collision geometry.
+at the end of the route. Each belt's effective speed is its base speed times
+the shared 0–2x multiplier times `(1 - resistance)`; a belt linked to multiple
+nodes uses their average resistance. Zero global speed pauses all cargo, and
+100% resistance stops the linked lane. The system exposes effective lane
+speeds for rendering and readouts and is independent of player movement and
+collision geometry.
 
 `js/systems/rheostat-system.js` defines nodes with bounds, a normalized value
-from 0 to 1, target, tolerance, and linked conveyor IDs. An interaction adjusts
-the node value; reaching the target within tolerance emits `node-solved`.
-Solved nodes update their linked belts. Adjustment step size and interaction
-policy remain tunable game-design settings, not implemented behavior.
+from 0 to 1, target, tolerance, pitch range, and linked conveyor IDs. The value
+is resistance: changing it immediately updates the average resistance applied
+to linked belts, the node's mallet pitch, and the live readouts. Nodes emit
+`node-adjusted`, `node-solved`, and `node-unsolved` events. A node is in tune
+when its value is within its configured tolerance of the target.
+
+Canvas clicks raise resistance by 5%; dragging around a dial sets its value by
+angle. The node cards in `js/ui/rheostat-controls.js` provide accessible
+sliders, pitch/speed readouts, and selected/in-tune feedback. The global speed
+slider remains an additional multiplier.
 
 ## Canvas rendering
 
@@ -122,8 +135,10 @@ policy remain tunable game-design settings, not implemented behavior.
 ratio scaling, resize handling, requestAnimationFrame scheduling, and system or
 user-selected reduced motion. The scene renderer consumes the selected level's
 data and draws the amphitheater, solids, start/exit markers, conveyor paths,
-moving cargo, and rheostat nodes. Pointer hover and selection highlight a node
-for inspection; they do not change its puzzle value or activate gameplay.
+moving cargo, and rheostat nodes. Pointer hover and selection highlight nodes;
+pointer dragging and keyboard/slider input change their values and linked
+conveyor speeds. This tuning preview does not enable player movement or level
+progression.
 
 ## Collision detection
 
@@ -158,4 +173,5 @@ Planned simulation order:
 6. Render the current state.
 
 This order is a design contract only; the current runtime advances conveyor
-cargo but does not yet include player-control or puzzle gameplay.
+cargo and applies rheostat tuning but does not yet include player movement,
+collision resolution, or progression.

@@ -97,7 +97,6 @@
         beltId: definition.beltId,
         width: definition.width,
         height: definition.height,
-        beltId: definition.beltId,
         distance: definition.offset,
         x: 0,
         y: 0,
@@ -110,6 +109,24 @@
     });
 
     let speedMultiplier = 1;
+    const beltResistances = new Map();
+    belts.forEach((belt) => beltResistances.set(belt.id, 0));
+
+    function getEffectiveSpeed(belt) {
+      return belt.enabled
+        ? belt.speed * speedMultiplier * (1 - beltResistances.get(belt.id))
+        : 0;
+    }
+
+    function getBeltReadouts() {
+      return Array.from(belts.values(), (belt) => Object.freeze({
+        id: belt.id,
+        direction: belt.direction,
+        baseSpeed: belt.speed,
+        resistance: beltResistances.get(belt.id),
+        effectiveSpeed: getEffectiveSpeed(belt)
+      }));
+    }
 
     function getCargo() {
       return cargo.map((item) => Object.freeze({
@@ -153,7 +170,7 @@
 
         while (timeRemaining > 0) {
           const belt = belts.get(item.beltId);
-          const speed = belt.speed * speedMultiplier;
+          const speed = getEffectiveSpeed(belt);
           if (!belt.enabled || speed === 0) {
             break;
           }
@@ -196,9 +213,21 @@
       speedMultiplier = multiplier;
     }
 
+    function setBeltResistance(beltId, resistance) {
+      if (!belts.has(beltId)) {
+        throw new Error(`Cannot set resistance for unknown conveyor "${beltId}".`);
+      }
+      if (!Number.isFinite(resistance) || resistance < 0 || resistance > 1) {
+        throw new RangeError("Conveyor resistance must be between 0 and 1.");
+      }
+      beltResistances.set(beltId, resistance);
+    }
+
     return Object.freeze({
       update,
       getCargo,
+      getBeltReadouts,
+      setBeltResistance,
       setSpeedMultiplier,
       get speedMultiplier() {
         return speedMultiplier;

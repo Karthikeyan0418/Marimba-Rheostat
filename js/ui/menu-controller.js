@@ -72,8 +72,8 @@
     }
 
     playMessage.textContent = levelId
-      ? `${game.config.levels[levelId].name || levelId} is selected. Conveyor cargo is moving; player controls and puzzle mechanics are still in development.`
-      : "Conveyor cargo is moving. Player controls and puzzle mechanics are still in development.";
+      ? `${game.config.levels[levelId].name || levelId} is selected. Rheostat tuning and conveyor transport are interactive; player movement and level progression are still in development.`
+      : "Rheostat tuning and conveyor transport are interactive. Player movement and level progression are still in development.";
     stateMachine.transition(states.LEVEL_LOADING, { levelId });
 
     window.setTimeout(() => {
