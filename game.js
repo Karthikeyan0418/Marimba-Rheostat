@@ -16,15 +16,18 @@ if (!context) {
 
 const SCENE_WIDTH = 960;
 const SCENE_HEIGHT = 540;
-const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const game = window.MarimbaRheostat;
 const nodeColors = ["#ff817b", "#ffd16a", "#68f1de"];
-let animationFrame = null;
-let pixelRatio = 1;
-let motionSetting = "system";
+let activeLevelId = game.config.levelOrder[0];
+let hoveredNodeId = null;
+let selectedNodeId = null;
 
-function shouldReduceMotion() {
-  return motionSetting === "reduced"
-    || (motionSetting === "system" && prefersReducedMotion.matches);
+function getActiveLevel() {
+  const level = game.config.levels[activeLevelId];
+  if (!level) {
+    throw new Error(`The active visual level "${activeLevelId}" is not configured.`);
+  }
+  return level;
 }
 
 function roundedRect(ctx, x, y, width, height, radius) {
@@ -260,83 +263,353 @@ function drawMarimba(ctx, time) {
   ctx.strokeStyle = "rgba(160, 184, 231, 0.25)";
   ctx.stroke();
 
-  const nodeXs = [382, 480, 578];
-  nodeXs.forEach((x, index) => drawRheostatNode(ctx, x, 366, index, time));
-
   ctx.restore();
 
   drawGear(ctx, 279, 356, 26, time, "#ff9f7b", false);
   drawGear(ctx, 681, 356, 23, time, "#67e9df", true);
 
-  ctx.fillStyle = "#171c35";
-  ctx.strokeStyle = "rgba(225, 190, 131, 0.66)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(317, 416);
-  ctx.lineTo(643, 416);
-  ctx.lineTo(676, 460);
-  ctx.lineTo(284, 460);
-  ctx.closePath();
+  ctx.fillStyle = "rgba(223, 230, 255, 0.65)";
+  ctx.font = "700 9px 'Trebuchet MS', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("RHYTHM FOUNDRY  •  MK-03", 480, 407);
+}
+
+function drawPlatform(ctx, bounds) {
+  const surface = ctx.createLinearGradient(bounds.x, bounds.y, bounds.x, bounds.y + bounds.height);
+  surface.addColorStop(0, "#6a7193");
+  surface.addColorStop(0.16, "#424b70");
+  surface.addColorStop(1, "#202944");
+  roundedRect(ctx, bounds.x, bounds.y, bounds.width, bounds.height, 7);
+  ctx.fillStyle = surface;
   ctx.fill();
+  ctx.strokeStyle = "rgba(191, 211, 255, 0.6)";
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  const belt = ctx.createLinearGradient(0, 426, 0, 457);
-  belt.addColorStop(0, "#525776");
-  belt.addColorStop(0.45, "#202944");
-  belt.addColorStop(1, "#141c34");
-  roundedRect(ctx, 242, 425, 476, 34, 14);
-  ctx.fillStyle = belt;
+  ctx.fillStyle = "rgba(111, 244, 226, 0.68)";
+  roundedRect(ctx, bounds.x + 7, bounds.y + 3, bounds.width - 14, 2, 1);
   ctx.fill();
-  ctx.strokeStyle = "rgba(115, 236, 225, 0.78)";
+
+  const rivetCount = Math.max(2, Math.floor(bounds.width / 88));
+  for (let index = 0; index < rivetCount; index += 1) {
+    const x = bounds.x + 16 + (index / (rivetCount - 1)) * (bounds.width - 32);
+    ctx.beginPath();
+    ctx.arc(x, bounds.y + bounds.height - 7, 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(221, 229, 255, 0.42)";
+    ctx.fill();
+  }
+}
+
+function drawDrumStack(ctx, bounds) {
+  const drumHeight = bounds.height * 0.53;
+  const frontY = bounds.y + bounds.height - drumHeight;
+  const drum = ctx.createLinearGradient(bounds.x, frontY, bounds.x + bounds.width, frontY);
+  drum.addColorStop(0, "#ae4d78");
+  drum.addColorStop(0.46, "#754c9c");
+  drum.addColorStop(1, "#3d4778");
+  roundedRect(ctx, bounds.x, frontY, bounds.width, drumHeight, 10);
+  ctx.fillStyle = drum;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 191, 220, 0.8)";
   ctx.lineWidth = 2;
-  ctx.shadowColor = "rgba(68, 237, 224, 0.75)";
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(bounds.x + bounds.width / 2, frontY + 3, bounds.width / 2, 8, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "#f4b6d0";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 232, 243, 0.9)";
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(bounds.x + bounds.width / 2, frontY + drumHeight * 0.54, bounds.width * 0.34, drumHeight * 0.31, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(255, 209, 233, 0.48)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  const smaller = bounds.width * 0.62;
+  roundedRect(ctx, bounds.x + (bounds.width - smaller) / 2, bounds.y, smaller, drumHeight * 0.52, 7);
+  ctx.fillStyle = "#52639b";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(162, 222, 255, 0.74)";
+  ctx.stroke();
+}
+
+function drawCrate(ctx, bounds) {
+  const crate = ctx.createLinearGradient(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height);
+  crate.addColorStop(0, "#d18a59");
+  crate.addColorStop(1, "#785274");
+  roundedRect(ctx, bounds.x, bounds.y, bounds.width, bounds.height, 7);
+  ctx.fillStyle = crate;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 218, 156, 0.82)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(255, 224, 173, 0.63)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(bounds.x + 8, bounds.y + 8);
+  ctx.lineTo(bounds.x + bounds.width - 8, bounds.y + bounds.height - 8);
+  ctx.moveTo(bounds.x + bounds.width - 8, bounds.y + 8);
+  ctx.lineTo(bounds.x + 8, bounds.y + bounds.height - 8);
+  ctx.stroke();
+}
+
+function drawCymbalStand(ctx, bounds) {
+  const centerX = bounds.x + bounds.width / 2;
+  ctx.strokeStyle = "rgba(223, 230, 255, 0.85)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(centerX, bounds.y + 17);
+  ctx.lineTo(centerX, bounds.y + bounds.height - 4);
+  ctx.moveTo(centerX, bounds.y + bounds.height - 4);
+  ctx.lineTo(bounds.x + 3, bounds.y + bounds.height);
+  ctx.moveTo(centerX, bounds.y + bounds.height - 4);
+  ctx.lineTo(bounds.x + bounds.width - 3, bounds.y + bounds.height);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(centerX, bounds.y + 13, bounds.width * 0.72, 6, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffd36b";
+  ctx.shadowColor = "#ffb85c";
   ctx.shadowBlur = 13;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(255, 242, 192, 0.9)";
+  ctx.stroke();
+}
+
+function drawSolids(ctx, level) {
+  level.solids.forEach((solid) => {
+    if (solid.type === "platform") {
+      drawPlatform(ctx, solid.bounds);
+    } else if (solid.type === "drum-stack") {
+      drawDrumStack(ctx, solid.bounds);
+    } else if (solid.type === "crate") {
+      drawCrate(ctx, solid.bounds);
+    } else if (solid.type === "cymbal-stand") {
+      drawCymbalStand(ctx, solid.bounds);
+    } else {
+      throw new Error(`Unknown visual solid type: ${solid.type}`);
+    }
+  });
+}
+
+function drawChevron(ctx, x, y, direction) {
+  ctx.beginPath();
+  if (direction === "right") {
+    ctx.moveTo(x - 5, y - 6);
+    ctx.lineTo(x + 2, y);
+    ctx.lineTo(x - 5, y + 6);
+  } else if (direction === "left") {
+    ctx.moveTo(x + 5, y - 6);
+    ctx.lineTo(x - 2, y);
+    ctx.lineTo(x + 5, y + 6);
+  } else if (direction === "up") {
+    ctx.moveTo(x - 6, y + 5);
+    ctx.lineTo(x, y - 2);
+    ctx.lineTo(x + 6, y + 5);
+  } else if (direction === "down") {
+    ctx.moveTo(x - 6, y - 5);
+    ctx.lineTo(x, y + 2);
+    ctx.lineTo(x + 6, y - 5);
+  } else {
+    throw new Error(`Unknown conveyor direction: ${direction}`);
+  }
+  ctx.stroke();
+}
+
+function drawConveyor(ctx, belt, time) {
+  const bounds = belt.bounds;
+  const active = belt.enabled;
+  const track = ctx.createLinearGradient(bounds.x, bounds.y, bounds.x, bounds.y + bounds.height);
+  track.addColorStop(0, active ? "#626b8d" : "#444a60");
+  track.addColorStop(0.45, "#252d49");
+  track.addColorStop(1, "#151d35");
+
+  roundedRect(ctx, bounds.x, bounds.y, bounds.width, bounds.height, Math.min(12, bounds.height / 2));
+  ctx.fillStyle = track;
+  ctx.fill();
+  ctx.strokeStyle = active ? "rgba(105, 244, 226, 0.86)" : "rgba(142, 154, 186, 0.45)";
+  ctx.lineWidth = 2;
+  ctx.shadowColor = active ? "rgba(68, 237, 224, 0.7)" : "transparent";
+  ctx.shadowBlur = active ? 12 : 0;
   ctx.stroke();
   ctx.shadowBlur = 0;
 
   ctx.save();
-  ctx.beginPath();
-  roundedRect(ctx, 248, 428, 464, 28, 11);
+  roundedRect(ctx, bounds.x + 4, bounds.y + 4, bounds.width - 8, bounds.height - 8, Math.min(8, bounds.height / 2));
   ctx.clip();
-  const offset = (time * 55) % 36;
-  for (let x = 226 - offset; x < 738; x += 36) {
-    ctx.strokeStyle = "rgba(116, 244, 225, 0.74)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(x, 434);
-    ctx.lineTo(x + 11, 442);
-    ctx.lineTo(x, 450);
-    ctx.stroke();
+  ctx.strokeStyle = active ? "rgba(116, 244, 225, 0.82)" : "rgba(159, 169, 197, 0.44)";
+  ctx.lineWidth = 2.5;
+
+  const spacing = 31;
+  const offset = active ? (time * belt.speed) % spacing : 0;
+  if (bounds.width >= bounds.height) {
+    for (let x = bounds.x - spacing + offset; x < bounds.x + bounds.width + spacing; x += spacing) {
+      drawChevron(ctx, x + spacing / 2, bounds.y + bounds.height / 2, belt.direction);
+    }
+  } else {
+    for (let y = bounds.y + bounds.height + spacing - offset; y > bounds.y - spacing; y -= spacing) {
+      drawChevron(ctx, bounds.x + bounds.width / 2, y - spacing / 2, belt.direction);
+    }
   }
   ctx.restore();
 
-  [249, 711].forEach((x, index) => {
-    ctx.beginPath();
-    ctx.arc(x, 442, 11, 0, Math.PI * 2);
-    ctx.fillStyle = "#11192e";
-    ctx.fill();
-    ctx.strokeStyle = index === 0 ? "#ff9e80" : "#68f1de";
-    ctx.lineWidth = 3;
-    ctx.stroke();
-  });
-
-  ctx.fillStyle = "rgba(223, 230, 255, 0.65)";
-  ctx.font = "700 9px 'Trebuchet MS', sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("RHYTHM FOUNDRY  •  MK-03", 480, 480);
+  if (bounds.width >= bounds.height) {
+    [bounds.x + 7, bounds.x + bounds.width - 7].forEach((x) => {
+      ctx.beginPath();
+      ctx.arc(x, bounds.y + bounds.height / 2, Math.min(7, bounds.height / 4), 0, Math.PI * 2);
+      ctx.fillStyle = "#11192e";
+      ctx.fill();
+      ctx.strokeStyle = active ? "#ff9e80" : "#8791ab";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+  }
 }
 
-function drawRheostatNode(ctx, x, y, index, time) {
-  const color = nodeColors[index];
+function drawRheostatWiring(ctx, level) {
+  level.rheostatNodes.forEach((node, index) => {
+    const startX = node.bounds.x + node.bounds.width / 2;
+    const startY = node.bounds.y + node.bounds.height;
+    node.linkedConveyorIds.forEach((beltId) => {
+      const belt = level.conveyors.find((item) => item.id === beltId);
+      if (!belt) {
+        throw new Error(`Rheostat node "${node.id}" links to missing conveyor "${beltId}".`);
+      }
+
+      const endX = belt.bounds.x + belt.bounds.width / 2;
+      const endY = belt.bounds.y + belt.bounds.height / 2;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.bezierCurveTo(startX, startY + 16, endX, endY - 18, endX, endY);
+      ctx.strokeStyle = `${nodeColors[index % nodeColors.length]}55`;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+  });
+}
+
+function drawSpawnMarker(ctx, spawn, time, isHighlighted) {
+  const pulse = 0.5 + (Math.sin(time * 2) + 1) * 0.18;
+  drawGlow(ctx, spawn.x, spawn.y, isHighlighted ? 62 : 44, "rgba(102, 242, 227, ALPHA)", pulse);
+
+  ctx.save();
+  ctx.setLineDash([4, 5]);
+  ctx.strokeStyle = `rgba(102, 242, 227, ${0.48 + pulse * 0.3})`;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(spawn.x, spawn.y, 27 + pulse * 3, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  roundedRect(ctx, spawn.x - 8, spawn.y - 22, 16, 22, 6);
+  ctx.fillStyle = "#68dccc";
+  ctx.shadowColor = "#66f2e3";
+  ctx.shadowBlur = isHighlighted ? 18 : 9;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.beginPath();
+  ctx.arc(spawn.x, spawn.y - 27, 7, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffe0a0";
+  ctx.fill();
+  ctx.fillStyle = "#222c4b";
+  ctx.beginPath();
+  ctx.arc(spawn.x - 2, spawn.y - 28, 1, 0, Math.PI * 2);
+  ctx.arc(spawn.x + 2, spawn.y - 28, 1, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#d7e9f8";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(spawn.x + 15, spawn.y - 12);
+  ctx.lineTo(spawn.x + 15, spawn.y - 50);
+  ctx.stroke();
+  ctx.fillStyle = "#66f2e3";
+  ctx.beginPath();
+  ctx.moveTo(spawn.x + 16, spawn.y - 49);
+  ctx.lineTo(spawn.x + 34, spawn.y - 43);
+  ctx.lineTo(spawn.x + 16, spawn.y - 36);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.textAlign = "center";
+  ctx.font = "800 8px 'Trebuchet MS', sans-serif";
+  ctx.fillStyle = "#9af7e8";
+  ctx.fillText("START", spawn.x, spawn.y + 17);
+}
+
+function drawDestination(ctx, exit, time, isHighlighted) {
+  const bounds = exit.bounds;
+  const centerX = bounds.x + bounds.width / 2;
+  const centerY = bounds.y + bounds.height / 2;
+  const pulse = 0.76 + (Math.sin(time * 2.6) + 1) * 0.12;
+  drawGlow(ctx, centerX, centerY, isHighlighted ? 88 : 67, "rgba(255, 211, 107, ALPHA)", pulse * 0.55);
+
+  ctx.save();
+  roundedRect(ctx, bounds.x, bounds.y, bounds.width, bounds.height, bounds.width / 2);
+  ctx.fillStyle = "rgba(22, 29, 57, 0.7)";
+  ctx.fill();
+  ctx.lineWidth = isHighlighted ? 4 : 2.5;
+  ctx.strokeStyle = "#ffd36b";
+  ctx.shadowColor = "#ffc65f";
+  ctx.shadowBlur = 13 * pulse;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  ctx.beginPath();
+  ctx.ellipse(centerX, centerY, bounds.width * 0.28, bounds.height * 0.36, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(255, 228, 158, 0.83)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, 5 + pulse * 2, 0, Math.PI * 2);
+  ctx.fillStyle = "#fff2c7";
+  ctx.shadowColor = "#ffd36b";
+  ctx.shadowBlur = 17;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.textAlign = "center";
+  ctx.font = "800 8px 'Trebuchet MS', sans-serif";
+  ctx.fillStyle = "#ffe5a0";
+  ctx.fillText("DESTINATION", centerX, bounds.y - 8);
+}
+
+function drawLevelObjects(ctx, level, time) {
+  drawSolids(ctx, level);
+  drawMarimba(ctx, time);
+  drawRheostatWiring(ctx, level);
+
+  level.rheostatNodes.forEach((node, index) => {
+    const highlighted = node.id === hoveredNodeId || node.id === selectedNodeId;
+    drawRheostatNode(ctx, node, index, time, highlighted);
+  });
+
+  level.conveyors.forEach((belt) => drawConveyor(ctx, belt, time));
+  drawSpawnMarker(ctx, level.playerSpawn, time, hoveredNodeId === "player-start");
+  drawDestination(ctx, level.exit, time, hoveredNodeId === level.exit.id);
+}
+
+function drawRheostatNode(ctx, node, index, time, isHighlighted) {
+  const x = node.bounds.x + node.bounds.width / 2;
+  const y = node.bounds.y + node.bounds.height / 2;
+  const color = nodeColors[index % nodeColors.length];
   const pulse = 0.78 + (Math.sin(time * 2.4 + index * 1.7) + 1) * 0.11;
-  drawGlow(ctx, x, y, 47, "rgba(255, 255, 255, ALPHA)", 0.09 * pulse);
+  const emphasis = isHighlighted ? 1.6 : 1;
+  drawGlow(ctx, x, y, isHighlighted ? 65 : 47, "rgba(255, 255, 255, ALPHA)", (isHighlighted ? 0.18 : 0.09) * pulse);
 
   ctx.save();
   ctx.translate(x, y);
   ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = isHighlighted ? 3 : 2;
   ctx.shadowColor = color;
-  ctx.shadowBlur = 11 * pulse;
+  ctx.shadowBlur = 11 * pulse * emphasis;
   ctx.beginPath();
   ctx.arc(0, 0, 26, 0, Math.PI * 2);
   ctx.stroke();
@@ -374,7 +647,7 @@ function drawRheostatNode(ctx, x, y, index, time) {
   ctx.textAlign = "center";
   ctx.font = "700 8px 'Trebuchet MS', sans-serif";
   ctx.fillStyle = "rgba(232, 239, 255, 0.83)";
-  ctx.fillText(`NODE 0${index + 1}`, x, y + 51);
+  ctx.fillText(node.id.replace("node-", "NODE ").toUpperCase(), x, y + 51);
 }
 
 function drawDecor(ctx, time) {
@@ -418,50 +691,121 @@ function drawDecor(ctx, time) {
   ctx.fillRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
 }
 
-function drawScene(time) {
-  context.clearRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
-  drawBackground(context, time);
-  drawSpotlights(context, time);
-  drawMarimba(context, time);
-  drawDecor(context, time);
+function drawScene(ctx, time) {
+ const level = getActiveLevel();
+ ctx.clearRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
+ drawBackground(ctx, time);
+ drawSpotlights(ctx, time);
+ drawLevelObjects(ctx, level, time);
+ drawDecor(ctx, time);
 }
 
-function renderFrame(timestamp) {
-  drawScene(shouldReduceMotion() ? 0 : timestamp / 1000);
-  animationFrame = window.requestAnimationFrame(renderFrame);
+function findCanvasTarget(point, level) {
+ for (let index = 0; index < level.rheostatNodes.length; index += 1) {
+   const node = level.rheostatNodes[index];
+   const bounds = node.bounds;
+   if (
+     point.x >= bounds.x
+     && point.x <= bounds.x + bounds.width
+     && point.y >= bounds.y
+     && point.y <= bounds.y + bounds.height
+   ) {
+     return { id: node.id, kind: "node", index };
+   }
+ }
+
+ const exit = level.exit.bounds;
+ if (
+   point.x >= exit.x
+   && point.x <= exit.x + exit.width
+   && point.y >= exit.y
+   && point.y <= exit.y + exit.height
+ ) {
+   return { id: level.exit.id, kind: "exit" };
+ }
+
+ const spawnX = point.x - level.playerSpawn.x;
+ const spawnY = point.y - level.playerSpawn.y;
+ if (spawnX * spawnX + spawnY * spawnY <= 32 * 32) {
+   return { id: "player-start", kind: "spawn" };
+ }
+
+ return null;
 }
 
-function syncMotionPreference() {
-  if (animationFrame !== null) {
-    window.cancelAnimationFrame(animationFrame);
-    animationFrame = null;
-  }
-
-  if (shouldReduceMotion()) {
-    drawScene(0);
-    return;
-  }
-
-  animationFrame = window.requestAnimationFrame(renderFrame);
+function pointerPosition(event) {
+ const rect = canvas.getBoundingClientRect();
+ return {
+   x: ((event.clientX - rect.left) / rect.width) * SCENE_WIDTH,
+   y: ((event.clientY - rect.top) / rect.height) * SCENE_HEIGHT
+ };
 }
 
-function resizeCanvas() {
-  pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(SCENE_WIDTH * pixelRatio);
-  canvas.height = Math.round(SCENE_HEIGHT * pixelRatio);
-  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-  syncMotionPreference();
+function describeTarget(target) {
+ if (!target) {
+   return "Foundry preview. Click a rheostat node to inspect it; gameplay is not active.";
+ }
+ if (target.kind === "node") {
+   return `Rheostat node 0${target.index + 1}. Click to inspect; puzzle controls are not active.`;
+ }
+ if (target.kind === "exit") {
+   return "Destination marker. Level completion is not active in this preview.";
+ }
+ return "Player starting point. Character movement is not active in this preview.";
 }
 
-status.textContent = "Animated visual preview. Gameplay is not active.";
-window.addEventListener("resize", resizeCanvas);
-prefersReducedMotion.addEventListener("change", syncMotionPreference);
-window.addEventListener("marimba:motion-setting", (event) => {
-  const mode = event.detail && event.detail.mode;
-  if (!["system", "reduced", "full"].includes(mode)) {
-    throw new Error(`Unknown background motion setting: ${mode}`);
-  }
-  motionSetting = mode;
-  syncMotionPreference();
+function updatePointerTarget(event) {
+ const target = findCanvasTarget(pointerPosition(event), getActiveLevel());
+ const targetId = target && target.id;
+ if (targetId !== hoveredNodeId) {
+   hoveredNodeId = targetId;
+   status.textContent = describeTarget(target);
+   renderer.renderNow();
+ }
+ canvas.style.cursor = target ? "pointer" : "default";
+}
+
+canvas.addEventListener("pointermove", updatePointerTarget);
+canvas.addEventListener("pointerleave", () => {
+ hoveredNodeId = null;
+ canvas.style.cursor = "default";
+ renderer.renderNow();
+ if (!selectedNodeId) {
+   status.textContent = "Foundry preview. Click a rheostat node to inspect it; gameplay is not active.";
+ }
 });
-resizeCanvas();
+canvas.addEventListener("click", (event) => {
+ const target = findCanvasTarget(pointerPosition(event), getActiveLevel());
+ selectedNodeId = target && target.kind === "node" ? target.id : null;
+ status.textContent = target && target.kind === "node"
+   ? `Rheostat node 0${target.index + 1} selected. Puzzle controls are not active.`
+   : describeTarget(target);
+ renderer.renderNow();
+});
+
+game.setActiveLevel = function (levelId) {
+ if (!game.config.levels[levelId]) {
+   throw new Error(`Cannot display unknown level "${levelId}".`);
+ }
+ activeLevelId = levelId;
+ hoveredNodeId = null;
+ selectedNodeId = null;
+ status.textContent = `${game.config.levels[levelId].name} environment preview. Gameplay is not active.`;
+ renderer.renderNow();
+};
+
+const renderer = game.rendering.createCanvasRenderer(
+ canvas,
+ context,
+ SCENE_WIDTH,
+ SCENE_HEIGHT,
+ drawScene
+);
+
+window.addEventListener("marimba:motion-setting", (event) => {
+ const mode = event.detail && event.detail.mode;
+ renderer.setMotionSetting(mode);
+});
+
+status.textContent = "Foundry environment preview. Click a rheostat node to inspect it; gameplay is not active.";
+renderer.start();

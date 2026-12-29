@@ -67,6 +67,9 @@
     if (levelId && !game.config.levels[levelId]) {
       throw new Error(`Cannot start unknown level "${levelId}".`);
     }
+    if (levelId) {
+      game.setActiveLevel(levelId);
+    }
 
     playMessage.textContent = levelId
       ? `${game.config.levels[levelId].name || levelId} is selected. Playable levels and mechanics are still in development.`

@@ -26,8 +26,9 @@ at a GitHub Pages project URL.
 - `style.css` — responsive page and Canvas presentation.
 - `game.js` — responsive Canvas scene renderer; gameplay is not wired.
 - `js/core/` — shared browser-global namespace and game state machine.
-- `js/config/` — game-state transitions and level configuration contract.
+- `js/config/` — game-state transitions and a data-driven foundry preview level.
 - `js/entities/` — player component contract.
+- `js/render/` — reusable high-DPI Canvas frame loop and motion controls.
 - `js/systems/` — input, conveyor, rheostat, collision, and progression contracts.
 - `js/ui/` — main-menu screens and state-driven navigation.
 - `docs/architecture.md` — system responsibilities, data flow, and extension points.
