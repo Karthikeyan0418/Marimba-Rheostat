@@ -2,9 +2,14 @@
 
 const canvas = document.getElementById("game-canvas");
 const status = document.getElementById("canvas-status");
+const conveyorSpeedInput = document.getElementById("conveyor-speed");
 
-if (!(canvas instanceof HTMLCanvasElement) || !(status instanceof HTMLElement)) {
-  throw new Error("The game canvas or its status element is missing.");
+if (
+  !(canvas instanceof HTMLCanvasElement)
+  || !(status instanceof HTMLElement)
+  || !(conveyorSpeedInput instanceof HTMLInputElement)
+) {
+  throw new Error("The game canvas, status element, or conveyor speed control is missing.");
 }
 
 const context = canvas.getContext("2d");
@@ -19,8 +24,12 @@ const SCENE_HEIGHT = 540;
 const game = window.MarimbaRheostat;
 const nodeColors = ["#ff817b", "#ffd16a", "#68f1de"];
 let activeLevelId = game.config.levelOrder[0];
+let speedMultiplier = Number(conveyorSpeedInput.value);
+let activeConveyorSystem = game.systems.createConveyorSystem(game.config.levels[activeLevelId]);
 let hoveredNodeId = null;
 let selectedNodeId = null;
+let lastSimulationTime = null;
+activeConveyorSystem.setSpeedMultiplier(speedMultiplier);
 
 function getActiveLevel() {
   const level = game.config.levels[activeLevelId];
@@ -420,7 +429,7 @@ function drawChevron(ctx, x, y, direction) {
   ctx.stroke();
 }
 
-function drawConveyor(ctx, belt, time) {
+function drawConveyor(ctx, belt, time, multiplier) {
   const bounds = belt.bounds;
   const active = belt.enabled;
   const track = ctx.createLinearGradient(bounds.x, bounds.y, bounds.x, bounds.y + bounds.height);
@@ -445,7 +454,7 @@ function drawConveyor(ctx, belt, time) {
   ctx.lineWidth = 2.5;
 
   const spacing = 31;
-  const offset = active ? (time * belt.speed) % spacing : 0;
+  const offset = active ? (time * belt.speed * multiplier) % spacing : 0;
   if (bounds.width >= bounds.height) {
     for (let x = bounds.x - spacing + offset; x < bounds.x + bounds.width + spacing; x += spacing) {
       drawChevron(ctx, x + spacing / 2, bounds.y + bounds.height / 2, belt.direction);
@@ -581,7 +590,59 @@ function drawDestination(ctx, exit, time, isHighlighted) {
   ctx.fillText("DESTINATION", centerX, bounds.y - 8);
 }
 
-function drawLevelObjects(ctx, level, time) {
+function drawCargo(ctx, items) {
+  items.forEach((item) => {
+    if (!item.visible) {
+      return;
+    }
+
+    ctx.save();
+    ctx.shadowColor = item.color;
+    ctx.shadowBlur = 9;
+    if (item.type === "canister") {
+      roundedRect(ctx, item.x, item.y, item.width, item.height, item.width / 2);
+      ctx.fillStyle = item.color;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(item.x + item.width / 2, item.y + 5, item.width / 2, 3, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (item.type === "case") {
+      roundedRect(ctx, item.x, item.y, item.width, item.height, 5);
+      ctx.fillStyle = item.color;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(22, 27, 52, 0.75)";
+      roundedRect(ctx, item.x + item.width * 0.42, item.y + 3, 3, item.height - 6, 1);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.stroke();
+    } else if (item.type === "crate") {
+      roundedRect(ctx, item.x, item.y, item.width, item.height, 4);
+      ctx.fillStyle = item.color;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.74)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(item.x + 5, item.y + 5);
+      ctx.lineTo(item.x + item.width - 5, item.y + item.height - 5);
+      ctx.moveTo(item.x + item.width - 5, item.y + 5);
+      ctx.lineTo(item.x + 5, item.y + item.height - 5);
+      ctx.stroke();
+    } else {
+      ctx.restore();
+      throw new Error(`Unknown conveyor cargo type: ${item.type}`);
+    }
+    ctx.restore();
+  });
+}
+
+function drawLevelObjects(ctx, level, time, cargo) {
   drawSolids(ctx, level);
   drawMarimba(ctx, time);
   drawRheostatWiring(ctx, level);
@@ -591,7 +652,8 @@ function drawLevelObjects(ctx, level, time) {
     drawRheostatNode(ctx, node, index, time, highlighted);
   });
 
-  level.conveyors.forEach((belt) => drawConveyor(ctx, belt, time));
+  level.conveyors.forEach((belt) => drawConveyor(ctx, belt, time, speedMultiplier));
+  drawCargo(ctx, cargo);
   drawSpawnMarker(ctx, level.playerSpawn, time, hoveredNodeId === "player-start");
   drawDestination(ctx, level.exit, time, hoveredNodeId === level.exit.id);
 }
@@ -657,7 +719,7 @@ function drawDecor(ctx, time) {
   ctx.fillText("THE GRAND AMPHITHEATER", 34, 38);
   ctx.textAlign = "right";
   ctx.fillStyle = "rgba(114, 244, 226, 0.8)";
-  ctx.fillText("VISUAL SYSTEMS // ONLINE", 926, 38);
+  ctx.fillText(`LANE FLOW  ${speedMultiplier.toFixed(2)}×`, 926, 38);
 
   ctx.textAlign = "center";
   ctx.font = "700 8px 'Trebuchet MS', sans-serif";
@@ -693,10 +755,16 @@ function drawDecor(ctx, time) {
 
 function drawScene(ctx, time) {
  const level = getActiveLevel();
+ const deltaTime = lastSimulationTime === null || time < lastSimulationTime
+   ? 0
+   : Math.min(time - lastSimulationTime, 0.05);
+ lastSimulationTime = time;
+ const cargo = activeConveyorSystem.update(deltaTime);
+
  ctx.clearRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
  drawBackground(ctx, time);
  drawSpotlights(ctx, time);
- drawLevelObjects(ctx, level, time);
+ drawLevelObjects(ctx, level, time, cargo);
  drawDecor(ctx, time);
 }
 
@@ -788,6 +856,9 @@ game.setActiveLevel = function (levelId) {
    throw new Error(`Cannot display unknown level "${levelId}".`);
  }
  activeLevelId = levelId;
+ activeConveyorSystem = game.systems.createConveyorSystem(game.config.levels[levelId]);
+ activeConveyorSystem.setSpeedMultiplier(speedMultiplier);
+ lastSimulationTime = null;
  hoveredNodeId = null;
  selectedNodeId = null;
  status.textContent = `${game.config.levels[levelId].name} environment preview. Gameplay is not active.`;
@@ -802,9 +873,29 @@ const renderer = game.rendering.createCanvasRenderer(
  drawScene
 );
 
+function setConveyorSpeed(multiplier) {
+ activeConveyorSystem.setSpeedMultiplier(multiplier);
+ speedMultiplier = multiplier;
+ renderer.renderNow();
+}
+
+game.conveyorTransport = Object.freeze({
+ setSpeedMultiplier: setConveyorSpeed,
+ get speedMultiplier() {
+   return speedMultiplier;
+ },
+ get cargo() {
+   return activeConveyorSystem.getCargo();
+ }
+});
+
 window.addEventListener("marimba:motion-setting", (event) => {
  const mode = event.detail && event.detail.mode;
  renderer.setMotionSetting(mode);
+});
+window.addEventListener("marimba:conveyor-speed", (event) => {
+ const multiplier = event.detail && event.detail.multiplier;
+ game.conveyorTransport.setSpeedMultiplier(multiplier);
 });
 
 status.textContent = "Foundry environment preview. Click a rheostat node to inspect it; gameplay is not active.";

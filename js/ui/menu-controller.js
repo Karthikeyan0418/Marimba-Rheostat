@@ -72,8 +72,8 @@
     }
 
     playMessage.textContent = levelId
-      ? `${game.config.levels[levelId].name || levelId} is selected. Playable levels and mechanics are still in development.`
-      : "The visual stage is ready. Playable levels and game mechanics are still in development.";
+      ? `${game.config.levels[levelId].name || levelId} is selected. Conveyor cargo is moving; player controls and puzzle mechanics are still in development.`
+      : "Conveyor cargo is moving. Player controls and puzzle mechanics are still in development.";
     stateMachine.transition(states.LEVEL_LOADING, { levelId });
 
     window.setTimeout(() => {

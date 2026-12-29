@@ -3,104 +3,195 @@
 (function (game) {
   game.config = game.config || {};
 
-  const bounds = (x, y, width, height) => Object.freeze({ x, y, width, height });
+  const freezeBounds = (x, y, width, height) => Object.freeze({ x, y, width, height });
+  const beltIds = ["lower-feed", "marimba-run", "lower-transfer", "lift-belt", "upper-run"];
 
-  const foundryLevel = Object.freeze({
-    id: "foundry-preview-01",
-    name: "The Rhythm Foundry",
-    world: Object.freeze({ width: 960, height: 540 }),
-    playerSpawn: Object.freeze({ x: 98, y: 391 }),
-    solids: Object.freeze([
+  function createConveyors(speeds, flow) {
+    const bounds = {
+      "lower-feed": freezeBounds(120, 425, 112, 34),
+      "marimba-run": freezeBounds(232, 425, 486, 34),
+      "lower-transfer": freezeBounds(718, 425, 116, 34),
+      "lift-belt": freezeBounds(817, 325, 34, 117),
+      "upper-run": freezeBounds(834, 308, 76, 34)
+    };
+    const forward = flow === "forward";
+    const directions = forward
+      ? ["right", "right", "right", "up", "right"]
+      : ["left", "left", "left", "down", "left"];
+    const nextBelts = forward
+      ? ["marimba-run", "lower-transfer", "lift-belt", "upper-run", null]
+      : [null, "lower-feed", "marimba-run", "lower-transfer", "lift-belt"];
+
+    return Object.freeze(beltIds.map((id, index) => Object.freeze({
+      id,
+      bounds: bounds[id],
+      direction: directions[index],
+      speed: speeds[index],
+      enabled: true,
+      nextBeltId: nextBelts[index]
+    })));
+  }
+
+  function createRheostatNodes(targets) {
+    return Object.freeze([
+      { id: "node-01", x: 360, value: targets[0], linkedConveyorIds: ["lower-feed"] },
+      { id: "node-02", x: 458, value: targets[1], linkedConveyorIds: ["marimba-run"] },
+      { id: "node-03", x: 556, value: targets[2], linkedConveyorIds: ["lift-belt", "upper-run"] }
+    ].map((node) => Object.freeze({
+      id: node.id,
+      bounds: freezeBounds(node.x, 342, 44, 48),
+      initialValue: node.value,
+      targetValue: 0.5,
+      tolerance: 0.04,
+      linkedConveyorIds: Object.freeze(node.linkedConveyorIds)
+    })));
+  }
+
+  function createCargo(definitions) {
+    return Object.freeze(definitions.map((item) => Object.freeze(item)));
+  }
+
+  function createLevel(options) {
+    const solids = [
       Object.freeze({
         id: "main-catwalk",
         type: "platform",
-        bounds: bounds(62, 414, 836, 46)
+        bounds: freezeBounds(62, 414, 836, 46)
       }),
       Object.freeze({
         id: "upper-landing",
         type: "platform",
-        bounds: bounds(700, 340, 190, 18)
+        bounds: freezeBounds(700, 340, 190, 18)
       }),
-      Object.freeze({
-        id: "bass-drum-stack",
-        type: "drum-stack",
-        bounds: bounds(155, 354, 57, 60)
+      ...options.obstacles.map((obstacle) => Object.freeze({
+        id: obstacle.id,
+        type: obstacle.type,
+        bounds: freezeBounds(...obstacle.bounds)
+      }))
+    ];
+
+    return Object.freeze({
+      id: options.id,
+      name: options.name,
+      world: Object.freeze({ width: 960, height: 540 }),
+      playerSpawn: Object.freeze({ x: 98, y: 391 }),
+      solids: Object.freeze(solids),
+      conveyors: createConveyors(options.speeds, options.flow),
+      conveyorRecycle: Object.freeze({
+        startBeltId: options.flow === "forward" ? "lower-feed" : "upper-run",
+        delay: 0.8
       }),
-      Object.freeze({
-        id: "resonance-crate",
-        type: "crate",
-        bounds: bounds(729, 367, 49, 47)
+      cargo: createCargo(options.cargo),
+      rheostatNodes: createRheostatNodes(options.targets),
+      exit: Object.freeze({
+        id: "foundry-exit",
+        bounds: freezeBounds(856, 250, 54, 90)
       }),
-      Object.freeze({
-        id: "cymbal-stand",
-        type: "cymbal-stand",
-        bounds: bounds(711, 268, 29, 72)
+      completion: Object.freeze({
+        rule: "all-rheostat-nodes-solved",
+        nextLevelId: options.nextLevelId || null
       })
-    ]),
-    conveyors: Object.freeze([
-      Object.freeze({
-        id: "lower-feed",
-        bounds: bounds(120, 425, 112, 34),
-        direction: "right",
-        speed: 54,
-        enabled: true
-      }),
-      Object.freeze({
-        id: "marimba-run",
-        bounds: bounds(232, 425, 486, 34),
-        direction: "right",
-        speed: 66,
-        enabled: true
-      }),
-      Object.freeze({
-        id: "lift-belt",
-        bounds: bounds(817, 340, 34, 85),
-        direction: "up",
-        speed: 44,
-        enabled: true
-      }),
-      Object.freeze({
-        id: "upper-run",
-        bounds: bounds(740, 310, 111, 30),
-        direction: "right",
-        speed: 58,
-        enabled: true
-      })
-    ]),
-    rheostatNodes: Object.freeze([
-      Object.freeze({
-        id: "node-01",
-        bounds: bounds(360, 342, 44, 48),
-        initialValue: 0.25,
-        targetValue: 0.72,
-        tolerance: 0.04,
-        linkedConveyorIds: Object.freeze(["lower-feed"])
-      }),
-      Object.freeze({
-        id: "node-02",
-        bounds: bounds(458, 342, 44, 48),
-        initialValue: 0.5,
-        targetValue: 0.2,
-        tolerance: 0.04,
-        linkedConveyorIds: Object.freeze(["marimba-run"])
-      }),
-      Object.freeze({
-        id: "node-03",
-        bounds: bounds(556, 342, 44, 48),
-        initialValue: 0.35,
-        targetValue: 0.9,
-        tolerance: 0.04,
-        linkedConveyorIds: Object.freeze(["lift-belt", "upper-run"])
-      })
-    ]),
-    exit: Object.freeze({
-      id: "foundry-exit",
-      bounds: bounds(856, 250, 54, 90)
+    });
+  }
+
+  const levels = [
+    createLevel({
+      id: "foundry-preview-01",
+      name: "The Rhythm Foundry",
+      nextLevelId: "cymbal-switchyard-02",
+      flow: "forward",
+      speeds: [54, 66, 52, 44, 60],
+      targets: [0.25, 0.5, 0.35],
+      obstacles: [
+        { id: "bass-drum-stack", type: "drum-stack", bounds: [155, 354, 57, 60] },
+        { id: "resonance-crate", type: "crate", bounds: [729, 367, 49, 47] },
+        { id: "cymbal-stand", type: "cymbal-stand", bounds: [711, 268, 29, 72] }
+      ],
+      cargo: [
+        { id: "mallet-case-01", type: "case", beltId: "lower-feed", offset: 35, width: 24, height: 18, color: "#ff927e" },
+        { id: "tone-crate-01", type: "crate", beltId: "marimba-run", offset: 190, width: 26, height: 20, color: "#7ce9dc" },
+        { id: "resonator-01", type: "canister", beltId: "lift-belt", offset: 42, width: 19, height: 25, color: "#ffd36b" },
+        { id: "mallet-case-02", type: "case", beltId: "upper-run", offset: 26, width: 23, height: 17, color: "#bba6ff" }
+      ]
     }),
-    completion: Object.freeze({
-      rule: "all-rheostat-nodes-solved",
-      nextLevelId: null
+    createLevel({
+      id: "cymbal-switchyard-02",
+      name: "Cymbal Switchyard",
+      nextLevelId: "bassline-causeway-03",
+      flow: "reverse",
+      speeds: [72, 48, 63, 38, 68],
+      targets: [0.6, 0.3, 0.85],
+      obstacles: [
+        { id: "switchyard-drums", type: "drum-stack", bounds: [185, 354, 57, 60] },
+        { id: "switchyard-crate", type: "crate", bounds: [750, 367, 49, 47] },
+        { id: "switchyard-cymbal", type: "cymbal-stand", bounds: [706, 268, 29, 72] }
+      ],
+      cargo: [
+        { id: "switchyard-case", type: "case", beltId: "upper-run", offset: 22, width: 24, height: 18, color: "#ff927e" },
+        { id: "switchyard-crate", type: "crate", beltId: "marimba-run", offset: 250, width: 27, height: 20, color: "#7ce9dc" },
+        { id: "switchyard-canister", type: "canister", beltId: "lift-belt", offset: 55, width: 19, height: 25, color: "#ffd36b" }
+      ]
+    }),
+    createLevel({
+      id: "bassline-causeway-03",
+      name: "Bassline Causeway",
+      nextLevelId: "polyrhythm-lift-04",
+      flow: "forward",
+      speeds: [42, 78, 58, 70, 46],
+      targets: [0.35, 0.75, 0.2],
+      obstacles: [
+        { id: "causeway-drum", type: "drum-stack", bounds: [165, 354, 57, 60] },
+        { id: "causeway-crate", type: "crate", bounds: [741, 367, 49, 47] },
+        { id: "causeway-cymbal", type: "cymbal-stand", bounds: [722, 268, 29, 72] }
+      ],
+      cargo: [
+        { id: "causeway-case", type: "case", beltId: "lower-feed", offset: 52, width: 24, height: 18, color: "#ff927e" },
+        { id: "causeway-crate", type: "crate", beltId: "marimba-run", offset: 90, width: 27, height: 20, color: "#7ce9dc" },
+        { id: "causeway-canister", type: "canister", beltId: "upper-run", offset: 38, width: 19, height: 25, color: "#ffd36b" }
+      ]
+    }),
+    createLevel({
+      id: "polyrhythm-lift-04",
+      name: "Polyrhythm Lift",
+      nextLevelId: "grand-finale-05",
+      flow: "reverse",
+      speeds: [64, 56, 76, 48, 82],
+      targets: [0.8, 0.4, 0.65],
+      obstacles: [
+        { id: "lift-drum", type: "drum-stack", bounds: [145, 354, 57, 60] },
+        { id: "lift-crate", type: "crate", bounds: [718, 367, 49, 47] },
+        { id: "lift-cymbal", type: "cymbal-stand", bounds: [730, 268, 29, 72] }
+      ],
+      cargo: [
+        { id: "lift-case", type: "case", beltId: "upper-run", offset: 45, width: 24, height: 18, color: "#ff927e" },
+        { id: "lift-crate-cargo", type: "crate", beltId: "lower-transfer", offset: 53, width: 27, height: 20, color: "#7ce9dc" },
+        { id: "lift-canister", type: "canister", beltId: "lift-belt", offset: 76, width: 19, height: 25, color: "#ffd36b" }
+      ]
+    }),
+    createLevel({
+      id: "grand-finale-05",
+      name: "Grand Finale",
+      nextLevelId: null,
+      flow: "forward",
+      speeds: [84, 92, 70, 76, 88],
+      targets: [0.15, 0.9, 0.55],
+      obstacles: [
+        { id: "finale-drum", type: "drum-stack", bounds: [175, 354, 57, 60] },
+        { id: "finale-crate", type: "crate", bounds: [739, 367, 49, 47] },
+        { id: "finale-cymbal", type: "cymbal-stand", bounds: [699, 268, 29, 72] }
+      ],
+      cargo: [
+        { id: "finale-case-01", type: "case", beltId: "lower-feed", offset: 18, width: 24, height: 18, color: "#ff927e" },
+        { id: "finale-case-02", type: "case", beltId: "marimba-run", offset: 325, width: 24, height: 18, color: "#bba6ff" },
+        { id: "finale-crate", type: "crate", beltId: "lower-transfer", offset: 62, width: 27, height: 20, color: "#7ce9dc" },
+        { id: "finale-canister", type: "canister", beltId: "lift-belt", offset: 91, width: 19, height: 25, color: "#ffd36b" }
+      ]
     })
+  ];
+
+  const levelMap = {};
+  levels.forEach((level) => {
+    levelMap[level.id] = level;
   });
 
   game.config.levelTemplate = Object.freeze({
@@ -110,6 +201,8 @@
     playerSpawn: null,
     solids: Object.freeze([]),
     conveyors: Object.freeze([]),
+    conveyorRecycle: Object.freeze({ startBeltId: null, delay: 0.8 }),
+    cargo: Object.freeze([]),
     rheostatNodes: Object.freeze([]),
     exit: null,
     completion: Object.freeze({
@@ -118,8 +211,6 @@
     })
   });
 
-  game.config.levelOrder = Object.freeze([foundryLevel.id]);
-  game.config.levels = Object.freeze({
-    [foundryLevel.id]: foundryLevel
-  });
+  game.config.levelOrder = Object.freeze(levels.map((level) => level.id));
+  game.config.levels = Object.freeze(levelMap);
 })(window.MarimbaRheostat);

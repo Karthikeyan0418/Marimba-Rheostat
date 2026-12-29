@@ -13,6 +13,7 @@
     <script src="js/core/state-machine.js" defer></script>
     <script src="js/render/canvas-renderer.js" defer></script>
     <script src="js/ui/menu-controller.js" defer></script>
+    <script src="js/ui/conveyor-controls.js" defer></script>
     <script src="js/entities/player.js" defer></script>
     <script src="js/systems/input-system.js" defer></script>
     <script src="js/systems/conveyor-system.js" defer></script>
@@ -48,7 +49,19 @@
 
           <div class="stage-caption">
             <span id="canvas-status" role="status">Preparing the rhythm engine…</span>
-            <span class="signal">Systems warming</span>
+            <span class="signal">5-lane transport</span>
+          </div>
+
+          <div class="conveyor-toolbar">
+            <div class="lane-status">
+              <span class="lane-status-icon" aria-hidden="true">⇢</span>
+              <span><strong>INTERCONNECTED LANES</strong><small>Moving cargo · directional flow</small></span>
+            </div>
+            <label class="conveyor-speed-control" for="conveyor-speed">
+              <span class="speed-label"><strong>Conveyor speed</strong><output id="conveyor-speed-output" for="conveyor-speed">1.00×</output></span>
+              <input id="conveyor-speed" name="conveyor-speed" type="range" min="0" max="2" step="0.25" value="1"
+                aria-label="Conveyor speed multiplier">
+            </label>
           </div>
         </section>
 
@@ -148,7 +161,7 @@
           <section class="menu-screen" data-menu-screen="playing" hidden>
             <p class="menu-eyebrow">Prototype preview</p>
             <h2>The foundry<br><span>is warming up</span></h2>
-            <p class="menu-description" id="play-message">The visual stage is ready. Playable levels and game mechanics are still in development.</p>
+            <p class="menu-description" id="play-message">Conveyor cargo is moving. Player controls and puzzle mechanics are still in development.</p>
             <div class="preview-status"><span class="preview-status-dot"></span> Visual systems online</div>
             <button class="back-button" type="button" data-game-action="title">← Back to main menu</button>
           </section>
