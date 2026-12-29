@@ -21,6 +21,7 @@
     <script src="js/systems/collision-system.js" defer></script>
     <script src="js/systems/progression-system.js" defer></script>
     <script src="game.js" defer></script>
+    <script src="js/ui/transport-tracking.js" defer></script>
     <script src="js/ui/rheostat-controls.js" defer></script>
   </head>
   <body>
@@ -50,7 +51,7 @@
 
           <div class="stage-caption">
             <span id="canvas-status" role="status">Preparing the rhythm engine…</span>
-            <span class="signal">5-lane transport</span>
+            <span class="signal" id="object-tracking" role="status" aria-live="polite">Tracking conveyor cargo…</span>
           </div>
 
           <div class="conveyor-toolbar">

@@ -595,17 +595,77 @@ function drawDestination(ctx, exit, time, isHighlighted) {
   ctx.fillText("DESTINATION", centerX, bounds.y - 8);
 }
 
-function drawCargo(ctx, items) {
+function drawCargo(ctx, items, time) {
   items.forEach((item) => {
     if (!item.visible) {
       return;
     }
 
+    const centerX = item.x + item.width / 2;
+    const centerY = item.y + item.height / 2;
+
+    if (item.spawnEffectRemaining > 0) {
+      const progress = 1 - item.spawnEffectRemaining / 0.65;
+      ctx.save();
+      ctx.globalAlpha = item.spawnEffectRemaining / 0.65;
+      ctx.strokeStyle = item.color;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = item.color;
+      ctx.shadowBlur = 12 + Math.sin(time * 10) * 3;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, 9 + progress * 17, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (item.turnEffectRemaining > 0) {
+      const pulse = 0.55 + Math.sin(time * 28) * 0.2;
+      ctx.save();
+      ctx.globalAlpha = item.turnEffectRemaining / 0.28;
+      ctx.strokeStyle = `rgba(255, 218, 130, ${pulse})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, 16 + pulse * 3, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(centerX - 20, centerY);
+      ctx.lineTo(centerX - 14, centerY);
+      ctx.moveTo(centerX + 14, centerY);
+      ctx.lineTo(centerX + 20, centerY);
+      ctx.moveTo(centerX, centerY - 20);
+      ctx.lineTo(centerX, centerY - 14);
+      ctx.moveTo(centerX, centerY + 14);
+      ctx.lineTo(centerX, centerY + 20);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (item.status === "delivered") {
+      const progress = 1 - item.deliveryEffectRemaining / 0.6;
+      ctx.save();
+      ctx.globalAlpha = item.deliveryEffectRemaining / 0.6;
+      ctx.strokeStyle = "#ffe28a";
+      ctx.lineWidth = 2;
+      ctx.shadowColor = "#ffd36b";
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, 9 + progress * 25, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.save();
+    ctx.translate(centerX, centerY);
+    ctx.rotate(item.rotation);
+    ctx.globalAlpha = item.status === "delivered"
+      ? Math.max(0.15, item.deliveryEffectRemaining / 0.6)
+      : 1;
     ctx.shadowColor = item.color;
     ctx.shadowBlur = 9;
+    const x = -item.width / 2;
+    const y = -item.height / 2;
     if (item.type === "canister") {
-      roundedRect(ctx, item.x, item.y, item.width, item.height, item.width / 2);
+      roundedRect(ctx, x, y, item.width, item.height, item.width / 2);
       ctx.fillStyle = item.color;
       ctx.fill();
       ctx.shadowBlur = 0;
@@ -613,20 +673,20 @@ function drawCargo(ctx, items) {
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.beginPath();
-      ctx.ellipse(item.x + item.width / 2, item.y + 5, item.width / 2, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, y + 5, item.width / 2, 3, 0, 0, Math.PI * 2);
       ctx.stroke();
     } else if (item.type === "case") {
-      roundedRect(ctx, item.x, item.y, item.width, item.height, 5);
+      roundedRect(ctx, x, y, item.width, item.height, 5);
       ctx.fillStyle = item.color;
       ctx.fill();
       ctx.shadowBlur = 0;
       ctx.fillStyle = "rgba(22, 27, 52, 0.75)";
-      roundedRect(ctx, item.x + item.width * 0.42, item.y + 3, 3, item.height - 6, 1);
+      roundedRect(ctx, x + item.width * 0.42, y + 3, 3, item.height - 6, 1);
       ctx.fill();
       ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
       ctx.stroke();
     } else if (item.type === "crate") {
-      roundedRect(ctx, item.x, item.y, item.width, item.height, 4);
+      roundedRect(ctx, x, y, item.width, item.height, 4);
       ctx.fillStyle = item.color;
       ctx.fill();
       ctx.shadowBlur = 0;
@@ -634,10 +694,10 @@ function drawCargo(ctx, items) {
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(item.x + 5, item.y + 5);
-      ctx.lineTo(item.x + item.width - 5, item.y + item.height - 5);
-      ctx.moveTo(item.x + item.width - 5, item.y + 5);
-      ctx.lineTo(item.x + 5, item.y + item.height - 5);
+      ctx.moveTo(x + 5, y + 5);
+      ctx.lineTo(x + item.width - 5, y + item.height - 5);
+      ctx.moveTo(x + item.width - 5, y + 5);
+      ctx.lineTo(x + 5, y + item.height - 5);
       ctx.stroke();
     } else {
       ctx.restore();
@@ -647,7 +707,36 @@ function drawCargo(ctx, items) {
   });
 }
 
-function drawLevelObjects(ctx, level, time, cargo, beltReadouts) {
+function drawCargoDestination(ctx, destination, time, deliveredCount) {
+  const bounds = destination.bounds;
+  const centerX = bounds.x + bounds.width / 2;
+  const centerY = bounds.y + bounds.height / 2;
+  const pulse = 0.7 + (Math.sin(time * 3.2) + 1) * 0.12;
+
+  drawGlow(ctx, centerX, centerY, 40 + pulse * 7, "rgba(255, 211, 107, ALPHA)", 0.24 * pulse);
+  ctx.save();
+  ctx.setLineDash([3, 4]);
+  ctx.strokeStyle = `rgba(255, 219, 134, ${0.45 + pulse * 0.35})`;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, 17 + pulse * 2, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, 5 + pulse, 0, Math.PI * 2);
+  ctx.fillStyle = "#fff0b7";
+  ctx.shadowColor = "#ffd36b";
+  ctx.shadowBlur = 12;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.textAlign = "center";
+  ctx.font = "800 7px 'Trebuchet MS', sans-serif";
+  ctx.fillStyle = "#ffe5a0";
+  ctx.fillText(`CARGO OUT · ${deliveredCount}`, centerX, centerY + 31);
+}
+
+function drawLevelObjects(ctx, level, time, cargo, beltReadouts, tracking) {
   drawSolids(ctx, level);
   drawMarimba(ctx, time);
   drawRheostatWiring(ctx, level);
@@ -659,7 +748,8 @@ function drawLevelObjects(ctx, level, time, cargo, beltReadouts) {
 
   const beltSpeeds = new Map(beltReadouts.map((belt) => [belt.id, belt.effectiveSpeed]));
   level.conveyors.forEach((belt) => drawConveyor(ctx, belt, time, beltSpeeds.get(belt.id)));
-  drawCargo(ctx, cargo);
+  drawCargoDestination(ctx, level.cargoDestination, time, tracking.delivered);
+  drawCargo(ctx, cargo, time);
   drawSpawnMarker(ctx, level.playerSpawn, time, hoveredNodeId === "player-start");
   drawDestination(ctx, level.exit, time, hoveredNodeId === level.exit.id);
 }

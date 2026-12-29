@@ -65,7 +65,29 @@
     return Object.freeze(definitions.map((item) => Object.freeze(item)));
   }
 
+  function createCargoDestination(flow, conveyors) {
+    const beltId = flow === "forward" ? "upper-run" : "lower-feed";
+    const belt = conveyors.find((item) => item.id === beltId);
+    const centerX = belt.direction === "right"
+      ? belt.bounds.x + belt.bounds.width
+      : belt.direction === "left"
+        ? belt.bounds.x
+        : belt.bounds.x + belt.bounds.width / 2;
+    const centerY = belt.direction === "down"
+      ? belt.bounds.y + belt.bounds.height
+      : belt.direction === "up"
+        ? belt.bounds.y
+        : belt.bounds.y + belt.bounds.height / 2;
+
+    return Object.freeze({
+      id: "cargo-destination",
+      beltId,
+      bounds: freezeBounds(centerX - 18, centerY - 18, 36, 36)
+    });
+  }
+
   function createLevel(options) {
+    const conveyors = createConveyors(options.speeds, options.flow);
     const solids = [
       Object.freeze({
         id: "main-catwalk",
@@ -90,11 +112,13 @@
       world: Object.freeze({ width: 960, height: 540 }),
       playerSpawn: Object.freeze({ x: 98, y: 391 }),
       solids: Object.freeze(solids),
-      conveyors: createConveyors(options.speeds, options.flow),
+      conveyors,
       conveyorRecycle: Object.freeze({
         startBeltId: options.flow === "forward" ? "lower-feed" : "upper-run",
         delay: 0.8
       }),
+      cargoSpawner: Object.freeze({ interval: 2.25, maxObjects: 7 }),
+      cargoDestination: createCargoDestination(options.flow, conveyors),
       cargo: createCargo(options.cargo),
       rheostatNodes: createRheostatNodes(options.initialValues, options.targetValues),
       exit: Object.freeze({
@@ -221,6 +245,8 @@
     solids: Object.freeze([]),
     conveyors: Object.freeze([]),
     conveyorRecycle: Object.freeze({ startBeltId: null, delay: 0.8 }),
+    cargoSpawner: Object.freeze({ interval: 2.25, maxObjects: 0 }),
+    cargoDestination: null,
     cargo: Object.freeze([]),
     rheostatNodes: Object.freeze([]),
     exit: null,
