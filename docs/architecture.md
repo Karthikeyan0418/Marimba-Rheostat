@@ -2,7 +2,7 @@
 
 This is the planned architecture for the game. The current implementation
 renders an animated, decorative Canvas preview. The JavaScript architecture
-files register contracts and configuration shapes only; movement, puzzle logic,
+files define contracts and menu-state navigation; movement, puzzle logic,
 collision resolution, and level progression are not implemented.
 
 ## Runtime and module layout
@@ -15,8 +15,10 @@ compatible with GitHub Pages.
 ```text
 index.html
   js/core/namespace.js
+  js/core/state-machine.js
   js/config/game-states.js
   js/config/levels.js
+  js/ui/menu-controller.js
   js/entities/player.js
   js/systems/input-system.js
   js/systems/conveyor-system.js
@@ -26,27 +28,41 @@ index.html
   game.js (Canvas scene renderer)
 ```
 
-Keep the browser bootstrap (`game.js`) focused on the canvas and future
-application startup. Systems communicate through per-frame intents and named
-events rather than directly drawing to the canvas. Rendering should consume
-world state and remain separate from simulation.
+The browser bootstrap (`game.js`) owns the Canvas renderer and visual-motion
+preference. The menu controller owns menu screens and navigation. Systems
+communicate through per-frame intents and named events rather than directly
+drawing to the canvas. Rendering should consume world state and remain separate
+from simulation.
 
 ## Game states
 
 `js/config/game-states.js` defines the state names and allowed transitions:
 
 ```text
-boot -> title -> level-loading -> playing
-                                  |   |
-                                  |   +-> paused -> playing
-                                  |   +-> level-complete -> level-loading/title
-                                  |   +-> game-over -> level-loading/title
-                                  +-> error
+boot -> title -> level-select
+             |-> how-to-play
+             |-> settings
+             |-> credits
+             +-> level-loading -> playing (prototype preview)
+                                      |-> paused -> playing
+                                      |-> level-complete -> level-loading/title
+                                      |-> game-over -> level-loading/title
 ```
 
-The future state controller owns the active state and rejects transitions not
-listed in `stateTransitions`. State changes should enter/exit a state once;
-pause must suspend simulation time without discarding the current level.
+`js/core/state-machine.js` owns the active state and rejects transitions not
+listed in `stateTransitions`. Menu actions transition to their matching screens.
+Play passes through `level-loading` to a non-playable `playing` preview until
+gameplay exists. State changes should enter/exit a state once; pause must suspend
+simulation time without discarding the current level.
+
+## Main menu
+
+`js/ui/menu-controller.js` connects Play, Level Selection, How to Play, Settings,
+and Credits to game states. Level choices are generated from `levelOrder` and
+`levels`; while the registry is empty, the selection screen explains that no
+playable levels are configured. The Settings screen controls Canvas background
+motion (`system`, `reduced`, or `full`) without changing the device preference.
+Menu screens remain keyboard-accessible and return focus when navigating.
 
 ## Level configuration
 

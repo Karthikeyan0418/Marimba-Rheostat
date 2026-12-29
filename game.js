@@ -20,6 +20,12 @@ const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)
 const nodeColors = ["#ff817b", "#ffd16a", "#68f1de"];
 let animationFrame = null;
 let pixelRatio = 1;
+let motionSetting = "system";
+
+function shouldReduceMotion() {
+  return motionSetting === "reduced"
+    || (motionSetting === "system" && prefersReducedMotion.matches);
+}
 
 function roundedRect(ctx, x, y, width, height, radius) {
   const r = Math.min(radius, width / 2, height / 2);
@@ -421,7 +427,7 @@ function drawScene(time) {
 }
 
 function renderFrame(timestamp) {
-  drawScene(prefersReducedMotion.matches ? 0 : timestamp / 1000);
+  drawScene(shouldReduceMotion() ? 0 : timestamp / 1000);
   animationFrame = window.requestAnimationFrame(renderFrame);
 }
 
@@ -431,7 +437,7 @@ function syncMotionPreference() {
     animationFrame = null;
   }
 
-  if (prefersReducedMotion.matches) {
+  if (shouldReduceMotion()) {
     drawScene(0);
     return;
   }
@@ -450,4 +456,12 @@ function resizeCanvas() {
 status.textContent = "Animated visual preview. Gameplay is not active.";
 window.addEventListener("resize", resizeCanvas);
 prefersReducedMotion.addEventListener("change", syncMotionPreference);
+window.addEventListener("marimba:motion-setting", (event) => {
+  const mode = event.detail && event.detail.mode;
+  if (!["system", "reduced", "full"].includes(mode)) {
+    throw new Error(`Unknown background motion setting: ${mode}`);
+  }
+  motionSetting = mode;
+  syncMotionPreference();
+});
 resizeCanvas();

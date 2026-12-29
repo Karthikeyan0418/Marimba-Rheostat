@@ -10,6 +10,8 @@
     <script src="js/core/namespace.js" defer></script>
     <script src="js/config/game-states.js" defer></script>
     <script src="js/config/levels.js" defer></script>
+    <script src="js/core/state-machine.js" defer></script>
+    <script src="js/ui/menu-controller.js" defer></script>
     <script src="js/entities/player.js" defer></script>
     <script src="js/systems/input-system.js" defer></script>
     <script src="js/systems/conveyor-system.js" defer></script>
@@ -33,17 +35,123 @@
         <span class="preview-badge">Visual preview</span>
       </header>
 
-      <section class="stage-frame" aria-label="Percussion amphitheater visual preview">
-        <canvas id="game-canvas" width="960" height="540"
-          aria-label="Animated percussion amphitheater with marimba machinery, conveyor belts, and glowing rheostat nodes"
-          aria-describedby="canvas-status">
-        Your browser does not support the HTML5 Canvas.
-        </canvas>
-      </section>
+      <div class="arcade-layout">
+        <section class="visual-column" aria-label="Percussion amphitheater visual preview">
+          <div class="stage-frame">
+            <canvas id="game-canvas" width="960" height="540"
+              aria-label="Animated percussion amphitheater with marimba machinery, conveyor belts, and glowing rheostat nodes"
+              aria-describedby="canvas-status">
+            Your browser does not support the HTML5 Canvas.
+            </canvas>
+          </div>
 
-      <div class="stage-caption">
-        <span id="canvas-status" role="status">Preparing the rhythm engine…</span>
-        <span class="signal">Systems warming</span>
+          <div class="stage-caption">
+            <span id="canvas-status" role="status">Preparing the rhythm engine…</span>
+            <span class="signal">Systems warming</span>
+          </div>
+        </section>
+
+        <aside class="menu-panel" id="menu-panel" aria-label="Main menu" aria-live="polite">
+          <section class="menu-screen" data-menu-screen="title">
+            <p class="menu-eyebrow">Welcome to the foundry</p>
+            <h2>Make some<br><span>beautiful noise.</span></h2>
+            <p class="menu-description">A rhythm-powered machine is waiting to be tuned.</p>
+
+            <nav class="menu-actions" aria-label="Main menu options">
+              <button class="menu-button menu-button-primary" type="button" data-game-action="play">
+                <span class="menu-button-icon" aria-hidden="true">▶</span>
+                <span class="menu-button-copy"><strong>Play game</strong><small>Enter the foundry</small></span>
+                <span class="menu-button-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button class="menu-button" type="button" data-game-action="level-select">
+                <span class="menu-button-icon" aria-hidden="true">01</span>
+                <span class="menu-button-copy"><strong>Level Selection</strong><small>Choose a stage</small></span>
+                <span class="menu-button-arrow" aria-hidden="true">›</span>
+              </button>
+              <button class="menu-button" type="button" data-game-action="how-to-play">
+                <span class="menu-button-icon" aria-hidden="true">?</span>
+                <span class="menu-button-copy"><strong>How to play</strong><small>Controls &amp; basics</small></span>
+                <span class="menu-button-arrow" aria-hidden="true">›</span>
+              </button>
+              <button class="menu-button" type="button" data-game-action="settings">
+                <span class="menu-button-icon" aria-hidden="true">⚙</span>
+                <span class="menu-button-copy"><strong>Settings</strong><small>Visual preferences</small></span>
+                <span class="menu-button-arrow" aria-hidden="true">›</span>
+              </button>
+              <button class="menu-button" type="button" data-game-action="credits">
+                <span class="menu-button-icon" aria-hidden="true">✦</span>
+                <span class="menu-button-copy"><strong>Credits</strong><small>About the project</small></span>
+                <span class="menu-button-arrow" aria-hidden="true">›</span>
+              </button>
+            </nav>
+            <p class="menu-footnote"><span></span> Visual preview · gameplay in development</p>
+          </section>
+
+          <section class="menu-screen" data-menu-screen="level-select" hidden>
+            <p class="menu-eyebrow">Choose your route</p>
+            <h2>Level<br><span>selection</span></h2>
+            <p class="menu-description">Pick a stage and step into its rhythm.</p>
+            <p class="empty-levels" id="empty-levels">No playable levels are configured yet.</p>
+            <div class="level-options" id="level-options" hidden></div>
+            <button class="back-button" type="button" data-game-action="title">← Back to main menu</button>
+          </section>
+
+          <section class="menu-screen" data-menu-screen="how-to-play" hidden>
+            <p class="menu-eyebrow">Your first rehearsal</p>
+            <h2>How to<br><span>play</span></h2>
+            <p class="menu-description">Tune the machine, ride the belts, and find the right rhythm.</p>
+            <dl class="control-list">
+              <div><dt>Move</dt><dd><kbd>←</kbd> <kbd>→</kbd><span>or</span><kbd>A</kbd> <kbd>D</kbd></dd></div>
+              <div><dt>Interact</dt><dd><kbd>E</kbd></dd></div>
+              <div><dt>Pause</dt><dd><kbd>Esc</kbd></dd></div>
+            </dl>
+            <p class="prototype-note">Controls are planned; gameplay is not active in this preview.</p>
+            <button class="back-button" type="button" data-game-action="title">← Back to main menu</button>
+          </section>
+
+          <section class="menu-screen" data-menu-screen="settings" hidden>
+            <p class="menu-eyebrow">Make it yours</p>
+            <h2>Visual<br><span>settings</span></h2>
+            <p class="menu-description">Choose how the foundry's ambient animation behaves.</p>
+            <label class="setting-row" for="motion-setting">
+              <span><strong>Background motion</strong><small>Reduce motion or follow your device preference.</small></span>
+              <select id="motion-setting" name="motion-setting">
+                <option value="system">System</option>
+                <option value="reduced">Reduced</option>
+                <option value="full">Full</option>
+              </select>
+            </label>
+            <p class="prototype-note">Audio and gameplay settings will arrive with playable systems.</p>
+            <button class="back-button" type="button" data-game-action="title">← Back to main menu</button>
+          </section>
+
+          <section class="menu-screen" data-menu-screen="credits" hidden>
+            <p class="menu-eyebrow">A little about us</p>
+            <h2>Made for<br><span>the rhythm</span></h2>
+            <p class="menu-description">MARIMBA RHEOSTAT is an original arcade-game project about percussion, glowing machines, and playful puzzles.</p>
+            <div class="credit-card">
+              <span class="credit-spark" aria-hidden="true">✦</span>
+              <span><strong>MARIMBA RHEOSTAT</strong><small>Concept · design · development</small></span>
+            </div>
+            <button class="back-button" type="button" data-game-action="title">← Back to main menu</button>
+          </section>
+
+          <section class="menu-screen" data-menu-screen="level-loading" hidden>
+            <p class="menu-eyebrow">Starting the machine</p>
+            <h2>Warming<br><span>the stage</span></h2>
+            <p class="menu-description">Bringing the rhythm foundry online…</p>
+            <div class="loading-meter" aria-hidden="true"><span></span></div>
+            <button class="back-button" type="button" data-game-action="title">Cancel and return</button>
+          </section>
+
+          <section class="menu-screen" data-menu-screen="playing" hidden>
+            <p class="menu-eyebrow">Prototype preview</p>
+            <h2>The foundry<br><span>is warming up</span></h2>
+            <p class="menu-description" id="play-message">The visual stage is ready. Playable levels and game mechanics are still in development.</p>
+            <div class="preview-status"><span class="preview-status-dot"></span> Visual systems online</div>
+            <button class="back-button" type="button" data-game-action="title">← Back to main menu</button>
+          </section>
+        </aside>
       </div>
 
       <section class="readout-grid" aria-label="Visual preview details">

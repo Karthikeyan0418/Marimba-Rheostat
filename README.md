@@ -2,7 +2,8 @@
 
 A lightweight 2D game project scaffold using HTML5, CSS3, and vanilla JavaScript.
 The project includes a responsive, animated Canvas visual preview. Gameplay has
-not been implemented.
+not been implemented. The main menu is state-driven, and its Play option opens
+a clearly labeled prototype preview rather than implying that gameplay exists.
 
 ## Run locally
 
@@ -24,16 +25,16 @@ at a GitHub Pages project URL.
 - `index.html` — page markup and Canvas element.
 - `style.css` — responsive page and Canvas presentation.
 - `game.js` — responsive Canvas scene renderer; gameplay is not wired.
-- `js/core/` — shared browser-global namespace.
+- `js/core/` — shared browser-global namespace and game state machine.
 - `js/config/` — game-state transitions and level configuration contract.
 - `js/entities/` — player component contract.
 - `js/systems/` — input, conveyor, rheostat, collision, and progression contracts.
+- `js/ui/` — main-menu screens and state-driven navigation.
 - `docs/architecture.md` — system responsibilities, data flow, and extension points.
 - `assets/images/` — image assets.
 - `assets/sounds/` — sound assets.
 - `assets/sprites/` — sprite assets.
 
-The scripts are classic deferred scripts rather than ES modules so the starter
+The scripts are classic deferred scripts rather than ES modules so the project
 continues to run by opening `index.html` directly, as well as from GitHub Pages.
-They currently register architecture contracts only; they do not implement
-gameplay.
+Gameplay mechanics and playable levels are not implemented yet.
