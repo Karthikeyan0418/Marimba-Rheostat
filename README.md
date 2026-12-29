@@ -1,8 +1,8 @@
 # MARIMBA RHEOSTAT
 
 A lightweight 2D game project scaffold using HTML5, CSS3, and vanilla JavaScript.
-The project currently contains a working HTML5 Canvas setup; gameplay has not
-been implemented.
+The project includes a responsive, animated Canvas visual preview. Gameplay has
+not been implemented.
 
 ## Run locally
 
@@ -23,7 +23,7 @@ at a GitHub Pages project URL.
 
 - `index.html` — page markup and Canvas element.
 - `style.css` — responsive page and Canvas presentation.
-- `game.js` — Canvas initialization and static starter screen; gameplay is not wired.
+- `game.js` — responsive Canvas scene renderer; gameplay is not wired.
 - `js/core/` — shared browser-global namespace.
 - `js/config/` — game-state transitions and level configuration contract.
 - `js/entities/` — player component contract.

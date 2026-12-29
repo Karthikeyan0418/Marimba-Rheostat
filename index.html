@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#101820">
-    <meta name="description" content="MARIMBA RHEOSTAT 2D game project">
+    <meta name="theme-color" content="#080d1b">
+    <meta name="description" content="A colorful percussion-machine visual preview for MARIMBA RHEOSTAT.">
     <title>MARIMBA RHEOSTAT</title>
     <link rel="stylesheet" href="style.css">
     <script src="js/core/namespace.js" defer></script>
@@ -20,12 +20,57 @@
   </head>
   <body>
     <main class="game-shell">
-      <h1>MARIMBA RHEOSTAT</h1>
-      <canvas id="game-canvas" width="960" height="540"
-        aria-label="MARIMBA RHEOSTAT game canvas">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </span>
+          <div class="brand-copy">
+            <h1>MARIMBA RHEOSTAT</h1>
+            <p>RHYTHM ENGINE // ARCADE PROTOTYPE</p>
+          </div>
+        </div>
+        <span class="preview-badge">Visual preview</span>
+      </header>
+
+      <section class="stage-frame" aria-label="Percussion amphitheater visual preview">
+        <canvas id="game-canvas" width="960" height="540"
+          aria-label="Animated percussion amphitheater with marimba machinery, conveyor belts, and glowing rheostat nodes"
+          aria-describedby="canvas-status">
         Your browser does not support the HTML5 Canvas.
-      </canvas>
-      <p id="canvas-status" role="status">Initializing canvas…</p>
+        </canvas>
+      </section>
+
+      <div class="stage-caption">
+        <span id="canvas-status" role="status">Preparing the rhythm engine…</span>
+        <span class="signal">Systems warming</span>
+      </div>
+
+      <section class="readout-grid" aria-label="Visual preview details">
+        <article class="readout">
+          <span class="readout-icon" aria-hidden="true">M</span>
+          <div class="readout-copy">
+            <span class="readout-label">Percussion</span>
+            <span class="readout-value">Marimba engine</span>
+          </div>
+        </article>
+        <article class="readout">
+          <span class="readout-icon" aria-hidden="true">↻</span>
+          <div class="readout-copy">
+            <span class="readout-label">Transport</span>
+            <span class="readout-value">Conveyor system</span>
+          </div>
+        </article>
+        <article class="readout">
+          <span class="readout-icon" aria-hidden="true">◉</span>
+          <div class="readout-copy">
+            <span class="readout-label">Resonance</span>
+            <span class="readout-value">03 rheostat nodes</span>
+          </div>
+        </article>
+      </section>
+
+      <p class="footer-note">A living machine in a room built for rhythm · Gameplay in development</p>
     </main>
   </body>
 </html>

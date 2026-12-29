@@ -1,9 +1,9 @@
 # MARIMBA RHEOSTAT architecture
 
 This is the planned architecture for the game. The current implementation
-remains a static Canvas starter screen. The JavaScript files register contracts
-and configuration shapes only; movement, puzzle logic, collision resolution,
-and level progression are not implemented.
+renders an animated, decorative Canvas preview. The JavaScript architecture
+files register contracts and configuration shapes only; movement, puzzle logic,
+collision resolution, and level progression are not implemented.
 
 ## Runtime and module layout
 
@@ -23,7 +23,7 @@ index.html
   js/systems/rheostat-system.js
   js/systems/collision-system.js
   js/systems/progression-system.js
-  game.js (existing Canvas starter)
+  game.js (Canvas scene renderer)
 ```
 
 Keep the browser bootstrap (`game.js`) focused on the canvas and future
